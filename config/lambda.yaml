@@ -1,0 +1,44 @@
+# config/lambda.yaml — λ 口径唯一来源
+# 变更必须改 version（语义化），manifest.json 会写入三个 config 的 sha256 + version
+version: "2.0.0"
+updated: "2026-12-17"
+
+# 去水（欧赔 → 概率）
+dewater:
+  method: power          # power(幂法, 抗长赔率偏差) | shin | multiplicative
+  floor_odds: 1.01       # 赔率下限保护
+  floor_p: 1.0e-6
+
+# λ 反解：不再用 kh=0.75+0.5q 这类经验缩放，改为「泊松与去水三向一致」的 Newton 反解
+lambda:
+  method: newton_inverse
+  params: [lh, la]       # 求解变量
+  init: {lh: 1.35, la: 1.15}
+  iters: 60
+  tol: 1.0e-9
+  max_lambda: 4.5
+  min_lambda: 0.15
+  total_goals:
+    # λΣ 不是自由变量：优先用总进球盘，其次总进球八档 SP，最后才用兜底缩放
+    source: [over_under, total_goals_sp, fallback]
+    fallback_scale: 1.10   # 无盘口时按三向反解 λΣ × 1.10（120 天 logloss 最优）
+    clamp: [1.8, 4.6]
+    over_under_lines: [2.5, 2.25, 2.75, 3.0, 2.0]
+
+# 比分矩阵
+poisson:
+  max_goals: 10
+  monte_carlo: 0
+  tail_fold: true        # >max_goals 的概率折入
+
+# 形态 / 交锋修正（保留在 λ 合成阶段，不参与反解）
+adjust:
+  form_lh_weight: 0.22    # lh += 0.22 * home_form_gd（旧口径保留）
+  h2h_scale: 0.0          # 120 天侧验未见增益，默认 0
+
+# ── 旧基线复现（不进生产）：仅用于 diff 回放，method 切换时作对照
+# 复活条件：需要与旧系统做逐场 diff 回放时临时 legacy.enabled: true，回放完必须关回 false
+legacy:
+  enabled: false
+  formula: "k = 0.75 + 0.50*q ; lh = 1.40*k ; la = 1.15*k"
+  adapter: sgf_linear

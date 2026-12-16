@@ -1,0 +1,15 @@
+# 派生 / 大体积产物（可由 run_pipeline.py 重放，不入 git）
+dist/
+state/
+manifest.json
+ingest/football.db
+ingest/snapshots/*.json
+!ingest/snapshots/INDEX.json
+publish/baseline/frozen.json
+evaluate/clv_snapshot/snapshots/
+evaluate/ledger/ledger.json
+evaluate/clv_close/clv_close.json
+evaluate/shadow/report.json
+evaluate/backtest/reports/*.json
+__pycache__/
+*.pyc

@@ -1,0 +1,237 @@
+# ARCHITECTURE — football-core
+
+一条链：`ingest → compute → publish`，`evaluate` 旁路只读。
+本文件是**可照着改**的规范：字段、续跑语义、口径现值、下线清单、验收门槛。
+
+---
+
+## 0. 决策原则
+
+1. **事实层不可变，派生层可重放**：任何"权威"只允许有一个写入方；看板 / JSON / HTML 全部由 manifest 重放得到。
+2. **口径只有一处**：λ 与星级都从版本化 `config/*.yaml` 读，禁止各频道各算一份。
+3. **评估与生产物理隔离**：`evaluate/shadow/` 只读；`fit_temperature.py` / `calibrate_thresholds.py` 只输出**建议值**到 `reports/*.json`，**不自动改** `config/`。
+4. **收敛只留复活条件，不留并行分支**：下线的东西写 `deprecated + 复活条件`，不留在代码路径里当兼容层。
+
+## 1. 骨架与落地状态
+
+```
+football-core/
+├── ingest/                 ✅ 多源 → 逐日快照 → 对齐 → 主库（10,744 场 / 158 天）
+│   ├── sources/            ⚠ legacy_bridge(只读旧库) + titan007 欧赔；500/HKJC/nowscore/beidan/伤停 待建
+│   ├── snapshots/          ✅ matches_YYYYMMDD.json（不可变，拒覆写）
+│   ├── align/              ✅ normalize(联赛中文/AH 合并/符号归正) + dedup(双键去重)
+│   └── football.db         ✅ 唯一建模读源（run_meta / facts / predictions）
+├── compute/
+│   ├── manifest.py         ✅ manifest 与 stage_done 的唯一写入方
+│   ├── engine/             ✅ src/{config,dewater,poisson,lambda,stars,predict}.mjs + build.mjs → dist/engine.final.js（19,744B，纯 JS 数学核，不含 LGBM）
+│   └── predict/            ✅ dewater → lambda_solver(Newton) → poisson → stars → channels → parlay → pipeline
+├── config/                 ✅ lambda.yaml(v2.0.0) / rules.yaml(v3.40.0) / channels.yaml(v1.0.1)（带 version + sha256）
+├── publish/                ✅ gen_real.py(--check) / run_tests.mjs / test_{engine_parity,math,config}.mjs / gen_baseline.py / baseline/frozen.json
+├── evaluate/
+│   ├── backtest/           ✅ calibration / fit_temperature / calibrate_thresholds
+│   ├── ledger/ clv_close/ clv_snapshot/   ✅ ledger.py / clv_close.py / clv_snapshot.py
+│   └── shadow/             ✅ shadow_eval.py（只读，report.json 带 auto_apply: false）
+├── run_pipeline.py         ✅ 三阶段调度器（flock + stage_done + anomalies）
+└── manifest.json           ✅ 由调度器写，一次 run 一份
+```
+
+## 2. 单一权威定义
+
+| 文件 | 唯一角色 | 写入方 | 约束 |
+|---|---|---|---|
+| `ingest/snapshots/*.json` | 不可变事实 | `ingest` | 追加，永不覆写（`--force` 才 superseded 并记 INDEX） |
+| `ingest/football.db` | 建模读源 | `ingest` | 重建；`compute` 只读 |
+| `manifest.json` | 本次链路身份 | 调度器 `run_pipeline.py` | 每 run 写一次，阶段只能 append |
+| `dist/*.json` | 派生 | `publish` | 可重放，不得被别的脚本当输入读 |
+
+旧仓 `results.json`(38MB) / `data.js` / 7 天窗合并主数据 一律降级为 publish 产物。
+
+## 3. 三阶段管道 + 续跑
+
+```
+ingest ──▶ compute ──▶ publish
+  ↑           ↑           ↑
+水位戳    config版本    幂等校验
+              └── evaluate（旁路只读，永不阻塞主链）
+```
+
+```bash
+python3 run_pipeline.py --since 2026-12-10 --until 2026-12-17            # 全链
+python3 run_pipeline.py --since 2026-12-10 --until 2026-12-17 --resume   # 从水位续跑
+python3 run_pipeline.py ... --verify                                     # publish 复算 sha
+python3 run_pipeline.py ... --from compute                               # 指定起始阶段
+python3 publish/gen_real.py --check                                      # publish 幂等校验（逐字节）
+python3 publish/gen_baseline.py && node publish/run_tests.mjs            # 重冻基线 + 跑测试
+node publish/run_tests.mjs                                               # 实跑结果：3 文件 / 1250-1250 通过
+```
+
+续跑语义（已实现，`compute/manifest.py`）：
+
+```text
+stage_ok(m, stage):
+    rec  = m.stages[stage]
+    mark = state/<stage>.stage_done.json
+    return rec.status == "done"
+       and mark.run_id == m.run_id
+       and all(product(p).sha256 == rec.product.sha256 for p in rec.products)
+
+main(--resume):
+    m = load(manifest.json) or new_run(since, until, channels)
+    for st in [ingest, compute, publish][from:]:
+        if resume and st != "publish" and stage_ok(m, st): continue   # 跳过
+        stage_start(m, st)
+        try: run_stage(st); stage_done(m, st, products, watermark)
+        except e: m.stages[st] = {status: "failed", error}; save(); return 1
+```
+
+- 阶段级 `flock(LOCK_NB)` 于 `state/pipeline.lock`，抢不到锁立刻退出 rc=3（不排队不阻塞 cron）。
+- 异常一律进 `manifest.anomalies[]`（snapshot 拒覆写、`gen_real` 缺失、重放不逐字节一致等），进回测报告，不静默。
+- 调度收敛目标：12:10 / 16:10 双发 + 每 20 分钟 CLV → 一个调度器；`@reboot` 只留一个。
+
+## 4. manifest.json 字段规范
+
+```jsonc
+{
+  "run_id": "20261217T174502_2026-12-10_2026-12-17_a1b2c3",  // 时间戳_窗口_config哈希，可复算
+  "created_at": "2026-12-17 17:45:02",
+  "updated_at": "…",
+  "window": {"since": "2026-12-10", "until": "2026-12-17"},   // 含首尾
+  "channels": ["hk","tg","hg","bd","jz"],
+  "watermarks": {"ingest": "2026-12-17 08:00:00", "compute": "…"},
+  "config": {
+    "lambda.yaml":   {"version": "1.0.0", "sha256": "…"},
+    "rules.yaml":    {"version": "1.1.0", "sha256": "…"},
+    "channels.yaml": {"version": "…",    "sha256": "…"}
+  },
+  "versions": {"rule_version": "1.1.0", "lambda_version": "1.0.0",
+               "channels_version": "…", "engine_version": "none"},
+  "stages": {
+    "ingest":  {"status": "done", "finished_at": "…", "watermark": "…",
+                "products": [{"path": "ingest/football.db", "exists": true,
+                              "bytes": 3407872, "sha256": "…16位"}],
+                "counts": {"in_window": 0, "after_dedup": 0, "dropped_dups": 0, "dates": 0},
+                "market_coverage": {"1x2": 0, "ah": 0, "bd": 0, "jz": 0}},
+    "compute":  {"status": "done", "n_facts": 0, "legs_ok": 0, "products": […]},
+    "publish":  {"status": "done", "idempotent": true, "products": […]}
+  },
+  "anomalies": [{"stage": "publish", "kind": "gen_real_missing",
+                 "detail": "…", "at": "…"}]
+}
+```
+
+规则：`status ∈ pending|running|done|failed`；`products[].sha256` 是续跑判断的唯一依据；`anomalies` 只增不减。
+
+## 5. 口径统一（现值）
+
+### λ — `config/lambda.yaml` v2.0.0
+
+```yaml
+lambda:
+  method: newton_inverse    # 替代 kh = 0.75 + 0.50*q  /  λ = 1.40k, 1.15k
+  params: [lh, la]
+  iters: 60
+  tol: 1.0e-9
+  total_goals:
+    source: [over_under, total_goals_sp, fallback]   # λΣ 由盘口定
+    fallback_scale: 1.10                             # 无盘口才兜底
+```
+```yaml
+legacy:                      # 只供 diff 回放，不进生产
+  enabled: false
+  formula: "k = 0.75 + 0.50*q ; lh = 1.40*k ; la = 1.15*k"
+```
+old 4 处 `kh=0.75+0.5q`、`sgf` 线性映射、v3.39 λ 一律标 deprecated（只供回放，`enabled: false`）。
+
+### 星级 — `config/rules.yaml` v3.40.0
+
+```yaml
+cal_t: {hk: 1.5, hg: 4.0, jz: 0.75, tg: 1.2, bd: null}
+stars:
+  hk: {type: at_least,      table: [[.638,5],[.550,4],[.518,3],[.423,2]], floor: 1}
+  tg: {type: at_least_cov,  table: [[.670,5],[.650,4],[.630,3],[.620,2]], floor: 1}
+  jz: {type: at_least,      table: [[.726,5],[.679,4],[.648,3],[.613,2]], floor: 1}
+  hg: {type: at_least,      table: [[.522,5],[.515,4],[.510,3],[.505,2]], floor: 1}
+  bd: {type: quantile, quantiles: [.85,.775,.30,.05], fallback_cuts: [.577,.542,.426,.380], floor: 1}
+parlay:
+  rule_version: "3.40.0"
+  min_star_leg: 0            # 待影子验证后再定 4（旧仓 MIN_STAR=0，改它必须过评估）
+  min_p: {jz: .56, bd: .55, hg: .580, hk: .560}
+  exclude: [star0_watch, gap_watch, deep_handicap_watch, low_priority]
+  same_match: keep_value
+  exclude_no_edge: true      # edge: none 的频道（当前 hg）不入串关
+```
+
+实测（2026-07-12~12-17 已完赛，`evaluate/backtest/calibration.py`）：
+hk ★1 40.4 / ★2 52.7 / ★3 62.3 / ★4 71.8 / ★5 83.7（严格单调）；
+tg ★1 62.0 / ★2 66.4 / ★3 67.8 / ★4 68.6 / ★5 70.7（覆盖概率压缩在 0.59~0.70，信噪比本身低）；
+hg 温度 T=4.0 时 logloss ≈ 0.6931（≈硬币）→ `channels.yaml` 标 `edge: none`，只做参考位。
+
+硬护栏（保留）：观望锁 ★0 独立桶不混入 ★1、深盘 ≥1.5 球观望、概率地板 `p_floor`、`min_p` 门槛、`min_star`。
+**改温度必须成组改**：`cal_t` + 阈值表 + `p_floor` + `min_p`。
+
+## 6. 保留 / 下线
+
+**保留（主干）**：快照不可变事实层、`football.db` 唯一读源、对齐三件套、Newton 反解、模块分域 + `build.mjs → engine.final.js`（待迁）、`--check` 幂等、冻结基线 4377、版本化 config、`betting_ledger / clv_close / clv_snapshot`、影子只读、覆盖率≠中奖率、命中率不跨频道合并、CLV 一级 KPI。
+
+**下线（deprecated + 复活条件）**：
+
+| 对象 | deprecated 日期 | 复活条件 |
+|---|---|---|
+| `v2.html` 之外的 3 个前端 | 2026-12-17 | 新 publish 出口无法覆盖该端 |
+| `投注簿.xlsx` | 2026-12-17 | 用户明确要 Excel 对账 |
+| `bjdc.html` | 2026-12-17 | 北单重新开售且需独立页 |
+| `docs/sim` 推演台 | 2026-12-16（已撤） | 弹窗推演有明确需求且不阻塞主链 |
+| `v2_boot.json` 派生链 | 2026-12-17 | 说明首屏 78 场口径必须保留 |
+| `results.json` 38MB 双权威 | 2026-12-17 | 旧仓回放需求（只读，不再当输入） |
+| `gen_light_results / bridge_to_dashboard / gen_v2 --bands` | 2026-12-17 | 有下游依赖无法重放时 |
+| `sgf` 兼容分支 / `kh=0.75+0.5q` | 2026-12-17 | 只用于 diff 回放，`enabled: false` |
+| `updater.py` 单体 / `engine_browser.js` 219 函数 | 2026-12-17 | 拆分后产物逐字节不变即完成 |
+| 三套各自 cron / 调度 | 2026-12-17 | 无 |
+
+**诚实代价**：失去"零后端自足"、失去细粒度补丁调试、Termux 降为查看端（384MB 库扛不住），换来数据深度 + 可回溯 + 幂等。
+
+## 7. 验收门槛（全过才算"只留一套"）
+
+| # | 门槛 | 现状 |
+|---|---|---|
+| 1 | 同 manifest 重跑 → 逐字节一致 | ✅ `--verify` 比对 predictions.json sha |
+| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 1250/1250（engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3） |
+| 3 | 5278 场前向 Brier/LogLoss/ECE 不退化 | ⚠ 已算 logloss/ECE，未与旧基线对照 |
+| 4 | 分档单调性 ★1→★5 严格递增 | ✅ hk/tg 已验证；hg 无 edge 已剔除 |
+| 5 | 样本外 CLV>0 占比不显著低于旧系统 | ⚠ clv_snapshot 已落 1 份，clv_close 如实报 insufficient_history（需≥2 份，即等下一个水位） |
+| 6 | 任意阶段中断续跑 ≡ 全链重跑 | ✅ stage_ok + 产物 sha |
+| 7 | 只有一个 publish 出口，其余带 deprecated + 复活条件 | ✅ publish/gen_real.py 是唯一产物出口（3 产物 + 印章），其余按 §6 标注 |
+| 8 | 每条出单可追 run_id / 水位戳 / config_version / engine_version / rule_version | ✅ 写进 predictions.json + publish_stamp.json |
+
+**自动下线条件**（不人工找理由）：CLV 连续 N 窗口为负 / ECE 超阈值 / ★5 单调性破掉 / 前向阈值离散度超限 → 自动停该频道并出影子报告。
+
+## 7.1 本次全链实跑（2026-12-17，窗口 12-10~12-17）
+
+```
+run_id 20261217T020152_2026-12-10_2026-12-17_fce5b3
+ingest  in_window 468 / after_dedup 468 / dropped_dups 0 / dates 8
+compute n_facts 468, legs_ok 713, dropped{bellow_min_p 385, star0_watch 106, gap_watch 87, no_edge_channel 8}
+publish 3 产物（config.json 4,128B / engine.final.js 19,744B / product/cards.json 199,274B）+ idempotent true
+evaluate ledger settled 1,104；clv_snapshot ok(n=468)；clv_close insufficient_history；shadow prod logloss 1.0022 vs T=1.0 1.0043（product 更好，无误改）
+anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 → 拒覆写，符合事实层不可变）
+```
+
+账本（该 8 天窗口，★ 分档命中率，仅作结构验证，非结论）：hk 27.9→85.3 单调；bd ★3 49.3 / ★4 68.8 / ★5 65.0；tg 该窗口非单调（★1 69.5 > ★2 55.6，样本小，按用户口径不改规则，维持现状追踪）。
+
+## 8. 落地阶段与进度
+
+- **Phase 0 冻结**：旧仓 `~/football-dashboard` 只读 ✅（新仓无联动）
+- **Phase 1 立权威**：快照 + db + manifest ✅（10,744 场 / 158 天 / db 3.3MB / 去重 5）
+- **Phase 2 收口径**：Newton 反解 + 温度 + 阈值标定 ✅ 已回写 config（人确认）；影子双跑 2 周 ❌ 未开始
+- **Phase 3 换 build**：✅ publish 出口（gen_real.py --check 幂等 / run_tests 1250 / baseline 10,744 场）
+- **Phase 4 接 evaluate**：✅ ledger + clv_snapshot + clv_close + shadow 全接进管道，旁路只读
+- **Phase 5 拆单体**：⚠ JS 引擎已按域拆（config/dewater/poisson/lambda/stars/predict），旧仓 121/219 函数单体未拆
+
+## 9. 已知缺口
+
+1. LGBM v11（0.4995 / 120 场 / 深度 5 / lr 0.05）未迁入 JS 引擎 → `engine_version: none`（当前引擎是纯数学核）。
+2. 冻结基线是 10,744 场（旧仓口径 4377 场 / 5278 前向样本的对照尚未做，验收门槛 3 未闭环）。
+3. CLV 需≥2 份快照才有值：现在只有 1 份（等下一个 20 分钟水位或次日重跑）。
+4. 源层只有 titan007 欧赔是真联网，其余全走 `legacy_bridge`（500/HKJC/nowscore/beidan/伤停 未接）。
+5. 旧仓未改：`kh=0.75+0.5q` 4 处、`ai_analysis.py:2062` `as_completed` 无超时、`titan007_utils.fetch_url` 20s 不覆盖 DNS。
+6. 新仓未 commit（`git init` 后无提交）。

@@ -1,0 +1,154 @@
+"""compute/predict/channels.py — 频道适配层：去水 → λ → 泊松 → 三向 → 分档 → 频道。
+
+每个频道独立重算，命中率不跨频道合并。输入是 ingest/align 之后的「对齐事实行」：
+
+  fact = {
+    fid, date, match_time, league, home, away, score,
+    markets: {
+      "1x2": {"odds": [主胜赔, 平赔, 客胜赔]},
+      "ah":  {"handicap": -0.5, "home_water": 0.92, "away_water": 0.96},
+      "bd":  {"handicap": -1, "odds": [.., .., ..]},      # 可选
+      "jz":  {"handicap": -1, "odds": [.., .., ..]},      # 可选
+      "ou":  {"line": 2.5, "over": 1.95, "under": 1.90}   # 可选
+    },
+    form: {"home_gd": .., "away_gd": ..},                 # 可选
+  }
+"""
+from __future__ import annotations
+
+from compute.settings import CFG
+from compute.predict import dewater, lambda_solver, stars as star_mod
+from compute.predict import poisson
+
+def _skip(ch, reason):
+    return {"channel": ch, "status": "skip", "reason": reason}
+
+
+def base_engine(fact):
+    """通用引擎：欧赔 → 去水 → λ 反解 → 泊松。返回 (ctx, err)。"""
+    m = (fact.get("markets") or {})
+    o = (m.get("1x2") or {}).get("odds")
+    if not o or len(o) != 3 or not all(o):
+        return None, "no 1x2 odds"
+    p, method, k = dewater.dewater(o)
+    ou = m.get("ou") or {}
+    total_target = lambda_solver.total_target_from_market(ou.get("over"), ou.get("under"), ou.get("line", 2.5))
+    src = "over_under" if total_target else "fallback"
+    lam = lambda_solver.solve(p[0], p[1], p[2], total_target=total_target, total_source=src)
+    lh, la = lam["lh"], lam["la"]
+    f = fact.get("form") or {}
+    w = float(CFG.adjust.form_lh_weight)
+    if f.get("home_gd") is not None:
+        lh = max(0.15, lh + w * float(f["home_gd"]))
+    return {
+        "devig": p, "devig_method": method, "devig_k": k,
+        "lam": lam, "lh": lh, "la": la,
+        "tri": poisson.tri(lh, la), "market_fav": p.index(max(p)),
+    }, None
+
+
+def ch_hk(fact, ctx):
+    """HKJC 主客和：三向 argmax + 温度校准 + at_least 阈值。"""
+    p3 = star_mod.calibrate_tri(ctx["tri"], "hk")
+    idx = max(range(3), key=lambda i: p3[i])
+    prob = p3[idx]
+    st = star_mod.star_of("hk", prob)
+    div = idx != ctx["market_fav"]
+    st, notes = star_mod.apply_adjust(st, direction_divergence=div)
+    floor = star_mod.p_floor("hk")
+    gap = floor is not None and prob < floor
+    return {"channel": "hk", "status": "ok", "pick": ["home", "draw", "away"][idx],
+            "pick_cn": ["主胜", "平局", "客胜"][idx], "prob": round(prob, 4),
+            "cover_prob": round(prob, 4), "star": st, "gap_watch": bool(gap),
+            "notes": notes, "probs": [round(x, 4) for x in p3]}
+
+
+def ch_tg(fact, ctx):
+    """总进球：Top3 覆盖概率 → 星；覆盖概率 ≠ 中奖率。"""
+    tops = poisson.top_total_goals(ctx["lh"], ctx["la"], 3)
+    cov = sum(t["prob"] for t in tops)
+    p3 = star_mod.calibrate_tri([t["prob"] for t in tops] + [max(0.0, 1 - cov)], "tg")
+    cov_cal = sum(p3[:3])
+    st = star_mod.star_of("tg", cov_cal)
+    return {"channel": "tg", "status": "ok", "pick": "total_goals_top3",
+            "pick_cn": "/".join(str(t["total_goals"]) for t in tops),
+            "prob": round(cov_cal, 4), "cover_prob": round(cov_cal, 4), "star": st,
+            "gap_watch": False, "notes": [], "top3": tops}
+
+
+def ch_hg(fact, ctx):
+    """胜负过关：亚盘半球盘 2way（无走盘），主客是水位不是 SP。"""
+    ah = (fact.get("markets") or {}).get("ah") or {}
+    if ah.get("handicap") is None:
+        return _skip("hg", "no asian handicap")
+    hcap = float(ah["handicap"])
+    w, l = poisson.handicap_2way(ctx["lh"], ctx["la"], hcap)
+    p2 = star_mod.calibrate_tri([w, l], "hg")
+    idx = 0 if p2[0] >= p2[1] else 1
+    prob = p2[idx]
+    st = star_mod.star_of("hg", prob)
+    st, notes = star_mod.apply_adjust(st, handicap=hcap)
+    floor = star_mod.p_floor("hg")
+    gap = floor is not None and prob < floor
+    # 口径：canonical handicap 主让为正（hcap>0 主队让球）；hg 主客是水位不是 SP
+    home_txt = ("主队让%s" % hcap) if hcap > 0 else (("主队受让%s" % -hcap) if hcap < 0 else "主队平手")
+    away_txt = ("客队让%s" % -hcap) if hcap < 0 else (("客队受让%s" % hcap) if hcap > 0 else "客队平手")
+    return {"channel": "hg", "status": "ok", "pick": "home" if idx == 0 else "away",
+            "pick_cn": home_txt if idx == 0 else away_txt,
+            "prob": round(prob, 4), "cover_prob": round(prob, 4), "star": st,
+            "handicap": hcap, "gap_watch": bool(gap), "notes": notes}
+
+
+def _handicap_channel(ch, fact, ctx, key, pool_probs=None):
+    mk = (fact.get("markets") or {}).get(key) or {}
+    if mk.get("handicap") is None:
+        return _skip(ch, f"no {key} handicap")
+    hcap = float(mk["handicap"])
+    w, d, l = poisson.handicap_3way(ctx["lh"], ctx["la"], hcap)
+    p3 = star_mod.calibrate_tri([w, d, l], ch)
+    idx = max(range(3), key=lambda i: p3[i])
+    prob = p3[idx]
+    st = star_mod.star_of(ch, prob, pool_probs)
+    st, notes = star_mod.apply_adjust(st, handicap=hcap)
+    floor = star_mod.p_floor(ch)
+    gap = floor is not None and prob < floor
+    return {"channel": ch, "status": "ok", "pick": ["w", "d", "l"][idx],
+            "pick_cn": ["让胜", "让平", "让负"][idx], "prob": round(prob, 4),
+            "cover_prob": round(prob, 4), "star": st, "handicap": hcap,
+            "gap_watch": bool(gap), "notes": notes, "probs": [round(x, 4) for x in p3]}
+
+
+def ch_bd(fact, ctx, pool_probs=None):
+    return _handicap_channel("bd", fact, ctx, "bd", pool_probs)
+
+
+def ch_jz(fact, ctx):
+    return _handicap_channel("jz", fact, ctx, "jz")
+
+
+CHANNELS = {"hk": ch_hk, "tg": ch_tg, "hg": ch_hg, "bd": ch_bd, "jz": ch_jz}
+
+
+def predict_fact(fact, channels=("hk", "tg", "hg", "bd", "jz"), pool_probs=None):
+    """对一条对齐事实跑全部频道。返回 {'engine':..,'channels':{..},'skipped':{..}}"""
+    ctx, err = base_engine(fact)
+    if err:
+        return {"fid": fact.get("fid"), "engine": {"status": "skip", "reason": err}, "channels": {}}
+    out, skipped = {}, {}
+    for ch in channels:
+        r = CHANNELS[ch](fact, ctx, pool_probs) if ch == "bd" else CHANNELS[ch](fact, ctx)
+        if r.get("status") == "skip":
+            skipped[ch] = r["reason"]
+            continue
+        out[ch] = r
+    return {
+        "fid": fact.get("fid"), "date": fact.get("date"),
+        "engine": {
+            "status": "ok", "lh": ctx["lh"], "la": ctx["la"],
+            "lsum": round(ctx["lh"] + ctx["la"], 4),
+            "devig": [round(x, 4) for x in ctx["devig"]],
+            "devig_method": ctx["devig_method"], "devig_k": round(ctx["devig_k"], 4),
+            "lambda": ctx["lam"], "tri": [round(x, 4) for x in ctx["tri"]],
+        },
+        "channels": out, "skipped": skipped,
+    }

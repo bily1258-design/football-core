@@ -1,0 +1,66 @@
+# config/rules.yaml — 评星 / 同量 / 串关排除 / 观望锁 唯一来源
+version: "3.40.0"
+updated: "2026-12-17"
+
+# ── 概率温度校准（展示与评星口径 = 校准后概率）
+# 数值由 evaluate/backtest/fit_temperature.py 在 2026-07-12~12-17 已完赛样本上按 logloss 网格搜索标定
+cal_t:
+  hk: 1.5           # logloss 0.987 -> 0.9773（T=1.5 最优）
+  hg: 4.0           # 1x2 推导的让球盘无 edge（T=4 贴近硬币 0.6931），仅参考位
+  jz: 0.75
+  tg: 1.2           # logloss 0.6677
+  bd: null          # bd 不校准
+
+# ── 评星阈值（有序，从高到低匹配；改温度必须成组改阈值+地板+门槛）
+# 阈值由 evaluate/backtest/calibrate_thresholds.py 按目标分档占比标定（2026-07-12~12-17 已完赛窗口）
+# hk 实测：★1 40.4% / ★2 52.7% / ★3 62.3% / ★4 71.8% / ★5 83.7%（严格单调）
+# tg 实测：★1 62.0% / ★2 66.4% / ★3 67.8% / ★4 68.6% / ★5 70.7%（覆盖概率压缩在 0.59~0.70）
+stars:
+  hk: {type: at_least, table: [[0.638, 5], [0.550, 4], [0.518, 3], [0.423, 2]], floor: 1}
+  tg: {type: at_least_cov, table: [[0.670, 5], [0.650, 4], [0.630, 3], [0.620, 2]], floor: 1}
+  jz: {type: at_least, table: [[0.726, 5], [0.679, 4], [0.648, 3], [0.613, 2]], floor: 1}
+  hg: {type: at_least, table: [[0.522, 5], [0.515, 4], [0.510, 3], [0.505, 2]], floor: 1}
+  bd: {type: quantile, quantiles: [0.85, 0.775, 0.30, 0.05], fallback_cuts: [0.577, 0.542, 0.426, 0.380], floor: 1}
+
+# ── 修正项（只降不升）
+adjust:
+  direction_divergence: -1     # 模型方向与市场方向分歧
+  deep_handicap_buy_favorite: -1
+  deep_handicap_watch: 1.5     # 深盘 ≥1.5 球 → ★0 观望（独立桶,不混入 ★1）
+
+# ── 观望锁 / 概率地板：低于地板不带方向、锁成观望
+p_floor:
+  bd: 0.401
+  hg: 0.524
+  hk: 0.386
+  tg: null
+  jz: null
+gap_watch_off_env: GAP_WATCH_OFF
+
+# ── DV 同量：赔率侧 changes 与模型 edge 同向且同量级才计信号
+dv:
+  edge_min: 0.03
+  odds_move_min_pct: 0.0
+  require_same_direction: true
+  same_amount_tol: 0.02
+
+# ── 串关（parlay）
+parlay:
+  rule_version: "3.40.0"
+  min_star_leg: 0        # 待影子验证后再定 4；旧仓 MIN_STAR=0，改动须过评估
+  min_p: {jz: 0.56, bd: 0.55, hg: 0.580, hk: 0.560}
+  min_star: 0
+  legs_max: 4
+  exclude:
+    - star0_watch          # 观望桶
+    - gap_watch            # 概率地板以下
+    - deep_handicap_watch  # 深盘观望
+    - low_priority
+  same_match: keep_value   # 同场双计只留一条
+  exclude_no_edge: true    # edge: none 的频道（当前 hg）不入串关
+
+# ── 信号发射开关
+emit:
+  value: true
+  weight: false            # 历史 weight 仅凭证，不计战绩
+  true_value_edge: 0.03

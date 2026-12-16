@@ -1,0 +1,47 @@
+# config/channels.yaml — 频道定义唯一来源（池 → 玩法 → 评星 → 面板键）
+version: "1.0.1"
+updated: "2026-12-17"
+
+rule: "各频道独立重算，命中率不跨频道合并；覆盖概率 ≠ 中奖率"
+
+channels:
+  hk:
+    name: "HKJC 主客和"
+    market: 1x2
+    pool: hkjc
+    detail: "HKJC 官方赔率去水三向 + 温度 1.5（logloss 标定）"
+    panel_key: hk
+    stars: hk
+    edge: market
+  tg:
+    name: "总进球"
+    market: total_goals
+    pool: hkjc
+    detail: "泊松总进球分布，前三档覆盖概率 cov 定星"
+    panel_key: goals
+    stars: tg
+  bd:
+    name: "北单 让球胜平负"
+    market: handicap_3way
+    pool: beidan
+    detail: "bd.h 官方让球盘，概率分位自适应定星"
+    panel_key: bd
+    stars: bd
+  hg:
+    name: "胜负过关"
+    market: 2way_half
+    pool: hkjc
+    detail: "半球盘 2way（走盘退半/四分盘拆半注），主客是水位非 SP"
+    panel_key: spf
+    stars: hg
+    edge: none   # 仅用 1x2 推 λ 时对让球盘无 edge（T=4, logloss 0.6931≈硬币）→ 不入串关、仅参考
+  jz:
+    name: "竞足 让球"
+    market: handicap_3way
+    pool: jingcai
+    detail: "jingcai_no 非空；jz.hcp.h，零换算展示"
+    panel_key: jz
+    stars: jz
+
+# v2 看板 → 推演面板的频道键映射（面板键见各 channel.panel_key）
+panel_keys: {hk: hk, tg: goals, bd: bd, hg: spf, jz: jz}
