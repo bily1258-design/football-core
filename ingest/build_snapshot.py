@@ -56,7 +56,7 @@ def _enrich_live(facts):
     try:
         from ingest.sources import zqdc
         added = {}
-        for d in sorted({f.get("date") for f in rec if (f.get("date") or "") >= st["floor_date"]})[:3]:
+        for d in sorted({f.get("date") for f in rec if (f.get("date") or "") >= st["floor_date"]}):
             net_rows = zqdc.fetch_day(d, workers=6)
             have = {str(f.get("fid")) for f in rec if f.get("date") == d}
             new_rows = [r for r in net_rows
@@ -73,6 +73,32 @@ def _enrich_live(facts):
     except Exception as e:
         st["pool_err"] = f"{type(e).__name__}: {e}"
     st["rec_after_pool"] = len(rec)
+    # 沉淀：把上一版在售日快照里已抓到的 markets 带过来。真联网数据不可重取（开赛后 500 让球盘/
+    # HKJC 会撤下），而 legacy 重建每次都是从旧仓 JSON 重算 → 不带过来则「日更累积」等于每轮清零。
+    try:
+        import json as _json
+        from ingest.snapshots import writer as _w
+        carried = 0
+        for d in sorted({f.get("date") for f in rec if f.get("date")}):
+            p = _w.SNAP_DIR / f"matches_{d.replace('-', '')}.json"
+            if not p.exists():
+                continue
+            prior = {str(r.get("fid")): (r.get("markets") or {})
+                     for r in (_json.loads(p.read_text(encoding="utf-8")).get("facts") or [])}
+            for f in rec:
+                if f.get("date") != d:
+                    continue
+                pm = prior.get(str(f.get("fid"))) or {}
+                if not pm:
+                    continue
+                mk = f.setdefault("markets", {})
+                for k, v in pm.items():
+                    if k not in mk and isinstance(v, dict):
+                        mk[k] = v
+                        carried += 1
+        st["carried"] = carried
+    except Exception as e:
+        st["carry_err"] = f"{type(e).__name__}: {e}"
     try:
         got, errs = hkjc.fetch_many([f.get("fid") for f in rec], workers=6)
         st["hk"] = dict(hkjc.attach_hkjc(rec, got or []), fetch_err=len(errs or []),
@@ -124,7 +150,11 @@ def build(since=None, until=None, force=False, write_db=True, source="legacy", e
     by_date = OrderedDict()
     for f in kept:
         by_date.setdefault(f.get("date"), []).append(f)
-    snaps = [writer.write_snapshot(d, rows, watermark=wm, force=force) for d, rows in by_date.items()]
+    # 在售日（>= floor_date）允许覆写：enrich 走真联网、内容非确定；历史日一律不可变
+    floor = (en_st or {}).get("floor_date") or "9999-99-99"
+    snaps = [writer.write_snapshot(d, rows, watermark=wm,
+                                   force=force or (en_st is not None and d >= floor))
+             for d, rows in by_date.items()]
 
     report = {"total_in_source": n_all, "in_window": len(facts), "after_dedup": len(kept),
               "source": source, "net": net_stats or None, "enrich": en_st,
