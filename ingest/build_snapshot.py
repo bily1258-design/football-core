@@ -19,13 +19,51 @@ from ingest.snapshots import writer
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def build(since=None, until=None, force=False, write_db=True):
-    res = LB.read_results()
-    bd = normalize.bd_handicaps(LB.read_bjdc_pool())
-    jz = normalize.jz_handicaps(LB.read_jingcai_onsale())
-    wm = LB.watermark()
-    facts = normalize.normalize_results(res, bd_by_key=bd, jz_by_sid=jz)
-    n_all = len(facts)
+def _net_facts(date, workers=6):
+    """真联网日更路径：zqdc(赛程/编号/比分+平博欧赔) → odds500 亚盘 → beidan500 北单盘口。
+    只覆盖「当前在售窗口」(bfdata 是滚动当日页)，历史存量仍由 legacy 一次性提供。"""
+    from ingest.sources import beidan500, odds500, zqdc
+    rows = zqdc.fetch_day(date, workers=workers)
+    facts = normalize.normalize_results(zqdc.as_doc(rows), bd_by_key={}, jz_by_sid={})
+    st = {"date": date, "rows": len(rows), "facts": len(facts)}
+    try:
+        st["ah"] = odds500.attach_ah(facts, odds500.fetch(date))
+    except Exception as e:                        # 网络抖动只记 anomalies，不断流
+        st["ah_err"] = f"{type(e).__name__}: {e}"
+    try:
+        bd_rows, bd_st = beidan500.gather(facts)
+        st["bd"] = dict(beidan500.attach_bd(facts, bd_rows), **bd_st)
+    except Exception as e:
+        st["bd_err"] = f"{type(e).__name__}: {e}"
+    return facts, st
+
+
+def build(since=None, until=None, force=False, write_db=True, source="legacy"):
+    net_stats = []
+    if source == "net":
+        from datetime import date as _d, timedelta
+        d0 = since or _d.today().isoformat()
+        d1 = until or d0
+        cur, end = _d.fromisoformat(d0), _d.fromisoformat(d1)
+        facts, wm, rebuilt = [], None, []
+        while cur <= end:
+            fs, st = _net_facts(cur.isoformat())
+            rebuilt.append(cur.isoformat())
+            facts.extend(fs)
+            net_stats.append(st)
+            cur += timedelta(days=1)
+        from ingest.align import form as formmod
+        tl = formmod.load_history(exclude_dates=rebuilt)   # 不用被重建日做历史，防自污染
+        st_form = formmod.attach_form(facts, tl)
+        net_stats.append({"form": st_form})
+        n_all = len(facts)
+    else:
+        res = LB.read_results()
+        bd = normalize.bd_handicaps(LB.read_bjdc_pool())
+        jz = normalize.jz_handicaps(LB.read_jingcai_onsale())
+        wm = LB.watermark()
+        facts = normalize.normalize_results(res, bd_by_key=bd, jz_by_sid=jz)
+        n_all = len(facts)
     if since:
         facts = [f for f in facts if (f.get("date") or "") >= since]
     if until:
@@ -38,6 +76,7 @@ def build(since=None, until=None, force=False, write_db=True):
     snaps = [writer.write_snapshot(d, rows, watermark=wm, force=force) for d, rows in by_date.items()]
 
     report = {"total_in_source": n_all, "in_window": len(facts), "after_dedup": len(kept),
+              "source": source, "net": net_stats or None,
               "dropped_dups": len(dropped), "dates": len(by_date),
               "watermark": wm,
               "snapshots": {"written": sum(1 for s in snaps if s["status"] == "written"),
@@ -62,8 +101,10 @@ def main(argv=None):
     ap.add_argument("--until")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--no-db", action="store_true")
+    ap.add_argument("--source", choices=("legacy", "net"), default="legacy",
+                    help="legacy=旧仓 JSON 存量(历史)；net=真联网当日窗口(日更)")
     a = ap.parse_args(argv)
-    r = build(a.since, a.until, a.force, write_db=not a.no_db)
+    r = build(a.since, a.until, a.force, write_db=not a.no_db, source=a.source)
     print(json.dumps({k: v for k, v in r.items() if k != "snapshots"}, ensure_ascii=False))
     print(json.dumps(r["snapshots"], ensure_ascii=False))
     return 0

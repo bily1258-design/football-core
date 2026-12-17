@@ -49,7 +49,15 @@ SOURCES = {
     "hkjc": "ok: ingest.sources.hkjc (titan007 1x2d cid=432，含开盘+当前)",
     "odds500": "ok: ingest.sources.odds500 (500 亚盘，按 date+竞彩编号对齐)",
     "beidan": "ok: ingest.sources.beidan500 (500 bjdc 让球胜平负+胜负过关，按期号+场次编号对齐)",
-    "nowscore": "未接（旧系统无对应抓取脚本）",
+    "zqdc": "ok: ingest.sources.zqdc (titan007 bfdata_ut.js 赛程/北单期号/竞彩编号/比分 + 1x2d 平博欧赔)",
+    "form": "ok: ingest.align.form (近5场 gd/pts 由本仓已完赛事实内算，不外取；严格早于该场日)",
     "injury_lineup": "ok: ingest.sources.livedetail (live.titan007 detail 页首发阵容段)",
     "xg": "ok: ingest.sources.livedetail (同页 techCountAll 表，xg 代理=近3/近10 进失球均值)",
+    # ── deprecated（不删，写清复活条件）──────────────────────────────────────
+    "nowscore": ("deprecated: 原任务书里列作『伤停/阵容/比分』的候选源，旧系统从未实现解析。"
+                 "复活条件: 出现只有 nowscore 才有的字段（如伤停名单/停赛表），且 titan007 "
+                 "detail 页(livedetail)与 bfdata_ut.js(zqdc) 都没有时，才新写 ingest/sources/nowscore.py。"),
+    "legacy_bridge": ("deprecated(存量历史): 只读旧仓 results.json/bjdc_pool/jingcai_onsale，"
+                      "仅用于把 154 天历史事实迁进新仓。日更一律走 zqdc+odds500+beidan500+livedetail。"
+                      "复活条件: 需要重放 2026-12-17 之前的存量日期做回测/对账时。"),
 }
