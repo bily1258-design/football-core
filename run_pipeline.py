@@ -70,11 +70,13 @@ def stage_compute(m, since, until, channels):
     legs, dropped = parlay.build_legs(preds)
     body = {
         "run_id": m["run_id"],
-        "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "generated_at": m["created_at"],   # 同 run 内稳定 → 续跑与全链重跑逐字节一致
         "window": {"since": since, "until": until},
-        "versions": m["versions"],
+        # 只落不改的版本号：engine_version 由 publish 侧算（内容即版本），
+        # 若把它写进 compute 产物，续跑时 manifest 已多出该键 → 产物不可复现。
+        "versions": {k: m["versions"].get(k) for k in
+                     ("rule_version", "lambda_version", "channels_version")},
         "n_facts": len(facts),
-        "elapsed_s": round(time.time() - t0, 2),
         "summary": pipeline.summarize(preds),
         "legs_ok": len(legs),
         "legs_dropped": dropped,
@@ -92,7 +94,8 @@ def stage_compute(m, since, until, channels):
                               "top": parlay.parlays(top_legs)[:50]},
                              ensure_ascii=False, indent=0))
     MF.stage_done(m, "compute", products=[out, pl], extra={"n_facts": len(facts),
-                                                            "legs_ok": len(legs)})
+                                                            "legs_ok": len(legs),
+                                                            "elapsed_s": round(time.time() - t0, 2)})
     _log("compute done", n_facts=len(facts), legs_ok=len(legs), dropped=dropped)
     return body
 
@@ -115,6 +118,12 @@ def stage_publish(m, verify=False):
     r = _run([])
     if r.returncode != 0:
         raise RuntimeError(f"gen_real.py 失败: {r.stdout[-400:]} {r.stderr[-400:]}")
+    ev_p = ROOT / "dist" / "engine_version.json"
+    if ev_p.exists():
+        ev = json.loads(ev_p.read_text()).get("engine_version")
+        if ev:
+            m["versions"]["engine_version"] = ev   # 引擎内容即版本，不再写 none
+            MF.save(m)
     stamp_p = ROOT / "dist" / "publish_stamp.json"
     stamp = json.loads(stamp_p.read_text()) if stamp_p.exists() else {}
     prods = [ROOT / p for p in (stamp.get("products") or {}).keys()]

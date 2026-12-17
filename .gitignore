@@ -10,6 +10,7 @@ evaluate/clv_snapshot/snapshots/
 evaluate/ledger/ledger.json
 evaluate/clv_close/clv_close.json
 evaluate/shadow/report.json
+evaluate/shadow/lambda_compare.json
 evaluate/backtest/reports/*.json
 __pycache__/
 *.pyc

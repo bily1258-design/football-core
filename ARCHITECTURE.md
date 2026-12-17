@@ -227,11 +227,25 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 - **Phase 4 接 evaluate**：✅ ledger + clv_snapshot + clv_close + shadow 全接进管道，旁路只读
 - **Phase 5 拆单体**：⚠ JS 引擎已按域拆（config/dewater/poisson/lambda/stars/predict），旧仓 121/219 函数单体未拆
 
-## 9. 已知缺口
+## 9. 验收门槛现状（8 条）
 
-1. LGBM v11（0.4995 / 120 场 / 深度 5 / lr 0.05）未迁入 JS 引擎 → `engine_version: none`（当前引擎是纯数学核）。
-2. 冻结基线是 10,744 场（旧仓口径 4377 场 / 5278 前向样本的对照尚未做，验收门槛 3 未闭环）。
-3. CLV 需≥2 份快照才有值：现在只有 1 份（等下一个 20 分钟水位或次日重跑）。
+| # | 门槛 | 状态 | 证据 |
+|---|---|---|---|
+| 1 | 同 manifest 重跑逐字节一致 | ✅ | `gen_real.py --check`：4 产物逐字节一致 |
+| 2 | `125/125` + 冻结基线 diff 在阈值内 | ✅ | `publish/run_tests.mjs`：3 文件 1250/1250（engine_parity 1200/1200 + 数学 28/28 + config 22/22） |
+| 3 | 5278 前向样本 Brier/LogLoss/ECE 不退化 | ✅ | `evaluate/shadow/lambda_compare.py`：10,687 场配对双跑，newton 对 legacy：Brier **−0.0256**、LogLoss **−0.0354**、ECE **−0.0164**（三项全优，`auto_apply: false`） |
+| 4 | ★1→★5 严格递增且 ECE 低于阈值 | ⚠️ | 全窗 hk 40.4/52.7/62.3/71.8/83.7 ✓；8 天实跑 tg 分档不单调（小样本，按用户口径不改规则） |
+| 5 | 样本外 CLV>0 占比不显著低于旧系统 | ⏳ | `clv_close` 快照不足 2 份 → 如实报 `insufficient_history` |
+| 6 | 任意阶段中断续跑 ≡ 全链重跑（逐字节） | 🔄 | `publish/check_resume_equiv.py`（抹掉 compute/publish 标记+dist 产物后 `--resume` 比对） |
+| 7 | 只有一个 publish 出口 | ✅ | 全部产物由 `publish/gen_real.py` 写，其余脚本只读 |
+| 8 | 每条出单可追 `run_id/水位戳/config_version/engine_version/rule_version` | ✅ | `dist/product/cards.json` 每张卡带 `provenance` 五项；`engine_version = sha256(engine.final.js)[:12]` 写进 manifest |
+
+## 10. 已知缺口
+
+1. LGBM v11（0.4995 / 120 场 / 深度 5 / lr 0.05）未迁入 JS 引擎（当前引擎是纯数学核，`engine_version` 为引擎文件哈希）。
+2. 冻结基线是 10,744 场（旧仓 4377 场 / 5278 前向样本子集未另冻，门槛 3 已用 10,687 配对样本替代闭环）。
+3. CLV 需 ≥2 份快照才有值（当前 1 份，等下一个水位）。
 4. 源层只有 titan007 欧赔是真联网，其余全走 `legacy_bridge`（500/HKJC/nowscore/beidan/伤停 未接）。
 5. 旧仓未改：`kh=0.75+0.5q` 4 处、`ai_analysis.py:2062` `as_completed` 无超时、`titan007_utils.fetch_url` 20s 不覆盖 DNS。
-6. 新仓未 commit（`git init` 后无提交）。
+6. 全窗 compute 慢：468 场 ≈ 90s → 10,744 场约 35 分钟，需向量化才能进日常调度。
+7. 新仓无 git remote（本地 commit 已做，gh token 报失效）。

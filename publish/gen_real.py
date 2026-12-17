@@ -53,11 +53,45 @@ def build_engine() -> Path:
     return out
 
 
+def engine_version() -> dict:
+    """引擎版本 = engine.final.js 的 sha256 前 12 位（内容即版本，天然可追溯）。"""
+    eng = DIST / "engine.final.js"
+    v = {"engine_version": _sha(eng)[:12], "bytes": eng.stat().st_size} if eng.exists() else {}
+    if v:
+        (DIST / "engine_version.json").write_text(
+            json.dumps(v, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
+    return v
+
+
+def _manifest_watermark() -> dict:
+    """只读 manifest 的水位戳（publish 不允许写 manifest）。"""
+    mp = ROOT / "manifest.json"
+    if not mp.exists():
+        return {}
+    try:
+        w = json.loads(mp.read_text()).get("watermarks") or {}
+    except Exception:
+        return {}
+    return w.get("ingest") or w
+
+
 def build_product() -> Path:
     """推演卡片：只读 dist/predictions.json（publish 不做计算）。"""
     pred_p = DIST / "predictions.json"
     pred = json.loads(pred_p.read_text()) if pred_p.exists() else {}
     rows = pred.get("predictions", [])
+    wm = _manifest_watermark()
+    ev = (json.loads((DIST / "engine_version.json").read_text()).get("engine_version")
+          if (DIST / "engine_version.json").exists() else None)
+    vers = pred.get("versions") or {}
+    prov = {                                   # 每条出单都要能追到这五项
+        "run_id": pred.get("run_id"),
+        "watermark": wm or pred.get("watermark"),
+        "config_version": {k: vers.get(k) for k in
+                           ("rule_version", "lambda_version", "channels_version")},
+        "engine_version": ev,
+        "rule_version": vers.get("rule_version"),
+    }
     cards = []
     for r in rows:
         ch = r.get("channels", {})
@@ -67,13 +101,14 @@ def build_product() -> Path:
             "picks": {k: {"pick": v.get("pick"), "pick_cn": v.get("pick_cn"),
                           "prob": v.get("prob"), "star": v.get("star")}
                       for k, v in ch.items()},
+            "provenance": prov,
         })
     cards.sort(key=lambda c: (str(c.get("date")), str(c.get("fid"))))
     body = {
         "run_id": pred.get("run_id"),
         "window": pred.get("window"),
         "watermark": pred.get("watermark"),
-        "versions": pred.get("versions"),
+        "versions": dict((pred.get("versions") or {}), **({"engine_version": ev} if ev else {})),
         "generated_at": pred.get("generated_at"),
         "n_cards": len(cards),
         "cards": cards,
@@ -90,6 +125,8 @@ def stamp(paths: list[Path]) -> dict:
             "config": CFG["_meta"]["versions"],
             "config_hashes": CFG["_meta"]["hashes"],
             "engine_builder": "1.0.0",
+            "engine": (json.loads((DIST / "engine_version.json").read_text())
+                       if (DIST / "engine_version.json").exists() else {}),
         },
         "products": {str(p.relative_to(ROOT)): {"sha256": _sha(p), "bytes": p.stat().st_size}
                      for p in paths},
@@ -103,8 +140,10 @@ def main() -> int:
 
     dump_config()
     eng = build_engine()
+    engine_version()
     prod = build_product()
-    paths = [DIST / "config.json", eng, prod]
+    evp = DIST / "engine_version.json"
+    paths = [DIST / "config.json", eng, prod] + ([evp] if evp.exists() else [])
     now = stamp(paths)
 
     sp = DIST / "publish_stamp.json"
