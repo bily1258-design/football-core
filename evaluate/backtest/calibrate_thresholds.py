@@ -52,52 +52,109 @@ def _cal2(p, t):
     return _sig(_logit(p) / float(t))
 
 
+def _hit(channel, rec, sc):
+    """各频道的命中判定（口径与 evaluate/ledger 一致）。无法判定返回 None。"""
+    gh, ga = sc
+    if channel == "hk":
+        pick = rec.get("pick")
+        return {"home": gh > ga, "draw": gh == ga, "away": ga > gh}.get(pick)
+    if channel == "tg":
+        tops = {int(t["total_goals"]) for t in (rec.get("top3") or [])}
+        return (gh + ga) in tops
+    hcap = rec.get("handicap")
+    if hcap is None:
+        return None
+    d = (gh - ga) - float(hcap)          # 主队让 hcap 球后的净胜
+    if abs(d) < 1e-9:
+        return None
+    pick = rec.get("pick")
+    if pick in ("w", "home"):
+        return d > 0
+    if pick in ("l", "away"):
+        return d < 0
+    if pick == "d":
+        return d == 0
+    return None
+
+
 def collect(channel, since, until):
+    """口径只有一处：直接调生产 compute.predict.channels.predict_fact，
+    取「星级表实际作用的那一个数值」prob；自己重算概率会与生产分档错位
+    （曾把 tg 阈值标在另一个量纲上：λ 少了大小球 total_target 与 form 权重）。"""
+    from compute.predict import channels as ch_mod
     facts = dbmod.facts_from_db(since, until)
-    t = CFG.cal_t.get(channel)
     rows = []
     for f in facts:
         sc = _score(f.get("score") or "")
-        mk = f.get("markets") or {}
-        o = (mk.get("1x2") or {}).get("odds") or []
-        if not sc or not all(o):
+        if not sc:
             continue
-        dv = dewater.dewater([float(x) for x in o])
-        if dv is None:
+        rec = (ch_mod.predict_fact(f, channels=(channel,)).get("channels") or {}).get(channel) or {}
+        if rec.get("status") != "ok":
             continue
-        p = list(dv[0] if isinstance(dv, tuple) else dv)
-        sol = LS.solve(p[0], p[1], p[2])
-        lh, la = sol["lh"], sol["la"]
-        gh, ga = sc
-        if channel == "hk":
-            p3 = _cal3(p, t)
-            i = max(range(3), key=lambda k: p3[k])
-            act = 0 if gh > ga else (2 if ga > gh else 1)
-            rows.append((p3[i], int(i == act)))
-        elif channel == "tg":
-            tops = poisson.top_total_goals(lh, la, 3)
-            cov = sum(x["prob"] for x in tops)
-            cov = _cal2(cov, t)
-            hit = (gh + ga) in {int(x["total_goals"]) for x in tops}
-            rows.append((cov, int(hit)))
-        elif channel == "hg":
-            ah = mk.get("ah") or {}
-            if ah.get("handicap") is None:
-                continue
-            w, l = poisson.handicap_2way(lh, la, float(ah["handicap"]))
-            d = (gh - ga) - float(ah["handicap"])
-            if abs(d) > 1e-9:
-                pick = w if w >= l else l
-                rows.append((_cal2(pick, t), int((w >= l) == (d > 0))))
+        p = rec.get("prob")
+        hit = _hit(channel, rec, sc)
+        if p is None or hit is None:
+            continue
+        rows.append((float(p), int(hit)))
     return rows
 
 
-def thresholds(rows, shares):
+MIN_N = 200   # 每档最小样本：低于此不参与单调判定，也防切点塌进取值撞点
+
+
+def _cum(rows):
+    """按取值聚合（λ 量化后取值离散、大量撞点）→ 升序取值 + 前缀样本数/命中数。"""
+    from collections import Counter
+    tot, hit = Counter(), Counter()
+    for p, h in rows:
+        tot[p] += 1
+        hit[p] += h
+    vals = sorted(tot)
+    pn, ph = [0], [0]
+    for v in vals:
+        pn.append(pn[-1] + tot[v])
+        ph.append(ph[-1] + hit[v])
+    return vals, pn, ph
+
+
+def _seg(vals, pn, ph, lo, hi):
+    """[lo, hi) 的 (n, hit)；lo=None 取下界，hi=None 取上界。"""
+    from bisect import bisect_left
+    a = bisect_left(vals, lo) if lo is not None else 0
+    b = bisect_left(vals, hi) if hi is not None else len(vals)
+    return pn[b] - pn[a], ph[b] - ph[a]
+
+
+def _levels(vals, pn, ph, cuts):
+    """cuts = (c5, c4, c3, c2)：★5=[c5,∞) ★4=[c4,c5) ★3=[c3,c4) ★2=[c2,c3) ★1=(-∞,c2)"""
+    edges = [(5, cuts[0], None), (4, cuts[1], cuts[0]), (3, cuts[2], cuts[1]),
+             (2, cuts[3], cuts[2]), (1, None, cuts[3])]
+    out = []
+    for star, lo, hi in edges:
+        n, h = _seg(vals, pn, ph, lo, hi)
+        out.append({"star": star, "thr": None if lo is None else round(lo, 4),
+                    "n": n, "hit_rate": round(h / n, 4) if n else None})
+    return out
+
+
+def monotone(levels, min_n=MIN_N):
+    """★1→★5 实测命中率必须严格递增（样本 < min_n 的档只记录、不判定）。"""
+    seq = sorted([lv for lv in levels if lv["hit_rate"] is not None and lv["n"] >= min_n],
+                 key=lambda x: x["star"])          # 必须按 ★ 升序比，不是输出顺序
+    fails = []
+    for a, b in zip(seq, seq[1:]):
+        if not b["hit_rate"] > a["hit_rate"]:
+            fails.append("★%d(%.4f) 未低于 ★%d(%.4f)" % (a["star"], a["hit_rate"], b["star"], b["hit_rate"]))
+    return {"ok": not fails, "fails": fails, "assessed": [lv["star"] for lv in seq]}
+
+
+def thresholds(rows, shares, min_n=MIN_N):
+    """分位切点 + 单调校验。撞点上向更小取值步进，保证切点严格递减。"""
     rows = sorted(rows, key=lambda x: x[0])
     n = len(rows)
-    dist_desc = sorted({p for p, _ in rows}, reverse=True)   # 取值离散（λ 量化后常撞点）
+    dist_desc = sorted({p for p, _ in rows}, reverse=True)
     cuts, acc, prev = [], 0.0, None
-    for sh in shares:                       # (share5, share4, share3, share2) 自顶向下累计
+    for sh in shares:
         acc += sh
         c = rows[max(0, min(n - 1, int(n * (1 - acc))))][0]
         if prev is not None and c >= prev:
@@ -105,16 +162,46 @@ def thresholds(rows, shares):
             c = smaller[0] if smaller else prev - 1e-4
         cuts.append(c)
         prev = c
-    levels = []
-    edges = [(5, cuts[0], 1e9), (4, cuts[1], cuts[0]), (3, cuts[2], cuts[1]),
-             (2, cuts[3], cuts[2]), (1, -1e9, cuts[3])]
-    for star, lo, hi in edges:
-        seg = [h for p, h in rows if lo <= p < hi]
-        levels.append({"star": star,
-                       "thr": None if star == 1 else round(lo, 3),
-                       "n": len(seg),
-                       "hit_rate": round(sum(seg) / len(seg), 4) if seg else None})
-    return levels
+    vals, pn, ph = _cum(rows)
+    lv = _levels(vals, pn, ph, cuts)
+    return {"levels": lv, "cuts": [round(c, 4) for c in cuts], "method": "quantile",
+            "monotone": monotone(lv, min_n), "min_n": min_n, "auto_apply": False}
+
+
+def search_cuts(rows, min_n=MIN_N, n_cand=24):
+    """分位数法在取值撞点上会塌缩（多档阈值落到同一取值、★ 失去区分度）→
+    改在候选取值上网格搜索：要求每档 ≥ min_n 且 ★1→★5 命中率严格递增，
+    取「相邻档最小命中间距」最大的一组；找不到就如实报 monotone=false。"""
+    from bisect import bisect_left, bisect_right
+    from itertools import combinations
+    rows = sorted(rows, key=lambda x: x[0])
+    vals, pn, ph = _cum(rows)
+    n = len(rows)
+    cand = [v for v in vals
+            if n - pn[bisect_left(vals, v)] >= min_n and pn[bisect_right(vals, v) - 1] >= min_n]
+    if len(cand) > n_cand:
+        step = (len(cand) - 1) / (n_cand - 1)
+        cand = sorted({cand[int(round(i * step))] for i in range(n_cand)})
+    best, fails = None, 0
+    for c2, c3, c4, c5 in combinations(cand, 4):
+        lv = _levels(vals, pn, ph, (c5, c4, c3, c2))
+        if min(x["n"] for x in lv) < min_n:
+            continue
+        seq = [lv[4]["hit_rate"], lv[3]["hit_rate"], lv[2]["hit_rate"], lv[1]["hit_rate"], lv[0]["hit_rate"]]
+        if any(b <= a for a, b in zip(seq, seq[1:])):
+            fails += 1
+            continue
+        gap = min(b - a for a, b in zip(seq, seq[1:]))
+        if best is None or gap > best[0]:
+            best = (gap, (c5, c4, c3, c2), lv)
+    if best is None:
+        return {"levels": [], "cuts": None, "method": "search", "min_n": min_n, "auto_apply": False,
+                "monotone": {"ok": False, "assessed": [],
+                             "fails": ["未找到严格单调且每档 ≥ %d 的切点（%d 组候选被判不单调）" % (min_n, fails)]},
+                "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config"}
+    gap, cuts, lv = best
+    return {"levels": lv, "cuts": [round(c, 4) for c in cuts], "method": "search", "min_n": min_n,
+            "auto_apply": False, "min_gap": round(gap, 4), "monotone": monotone(lv, min_n)}
 
 
 def main(argv=None):
@@ -122,16 +209,19 @@ def main(argv=None):
     ap.add_argument("--since", default="2026-07-12")
     ap.add_argument("--until", default="2026-12-17")
     ap.add_argument("--channels", default="hk,tg,hg")
+    ap.add_argument("--search", action="store_true", help="网格搜索严格单调切点（撞点场景）")
     a = ap.parse_args(argv)
     out = {}
     for ch in a.channels.split(","):
         rows = collect(ch, a.since, a.until)
-        lv = thresholds(rows, SHARES[ch])
-        out[ch] = {"n": len(rows), "cal_t": CFG.cal_t.get(ch), "levels": lv}
+        res = (search_cuts(rows) if a.search else thresholds(rows, SHARES.get(ch, SHARES["hk"])))
+        res.update({"n": len(rows), "cal_t": CFG.cal_t.get(ch), "channel": ch,
+                    "since": a.since, "until": a.until})
+        out[ch] = res
         p = ROOT / "evaluate" / "backtest" / "reports" / f"thresholds_{ch}.json"
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(out[ch], ensure_ascii=False, indent=1))
-        print(ch, json.dumps(out[ch], ensure_ascii=False))
+        p.write_text(json.dumps(res, ensure_ascii=False, indent=1))
+        print(ch, json.dumps(res, ensure_ascii=False))
     return 0
 
 
