@@ -50,6 +50,6 @@ SOURCES = {
     "odds500": "ok: ingest.sources.odds500 (500 亚盘，按 date+竞彩编号对齐)",
     "beidan": "ok: ingest.sources.beidan500 (500 bjdc 让球胜平负+胜负过关，按期号+场次编号对齐)",
     "nowscore": "未接（旧系统无对应抓取脚本）",
-    "injury_lineup": "legacy_bridge (scripts/fetch_lineups.py)",
-    "xg": "legacy_bridge (scripts/fetch_daily_xg.py)",
+    "injury_lineup": "ok: ingest.sources.livedetail (live.titan007 detail 页首发阵容段)",
+    "xg": "ok: ingest.sources.livedetail (同页 techCountAll 表，xg 代理=近3/近10 进失球均值)",
 }

@@ -5,6 +5,7 @@ manifest.json
 ingest/football.db
 ingest/snapshots/*.json
 !ingest/snapshots/INDEX.json
+ingest/derived/
 publish/baseline/frozen.json
 evaluate/clv_snapshot/snapshots/
 evaluate/ledger/ledger.json

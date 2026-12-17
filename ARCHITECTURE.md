@@ -17,7 +17,8 @@
 ```
 football-core/
 ├── ingest/                 ✅ 多源 → 逐日快照 → 对齐 → 主库（10,744 场 / 158 天）
-│   ├── sources/            ✅ titan007 欧赔 + odds500 亚盘 + HKJC(hk) + 北单(bd) 真联网；⚠ nowscore/伤停 仍走 legacy_bridge
+│   ├── sources/            ✅ titan007 欧赔 + odds500 亚盘 + HKJC(hk) + 北单(bd) + livedetail(伤停/阵容+xG代理) 真联网；⚠ nowscore 仍走 legacy_bridge
+│   ├── derived/livedetail/ 派生层（可重放）阵容+xG 快照，append-only，事实层不动
 │   ├── snapshots/          ✅ matches_YYYYMMDD.json（不可变，拒覆写）
 │   ├── align/              ✅ normalize(联赛中文/AH 合并/符号归正) + dedup(双键去重)
 │   └── football.db         ✅ 唯一建模读源（run_meta / facts / predictions）
@@ -26,7 +27,7 @@ football-core/
 │   ├── engine/             ✅ src/{config,dewater,poisson,lambda,stars,predict}.mjs + build.mjs → dist/engine.final.js（19,744B，纯 JS 数学核，不含 LGBM）
 │   └── predict/            ✅ dewater → lambda_solver(Newton) → poisson → stars → channels → parlay → pipeline
 ├── config/                 ✅ lambda.yaml(v2.0.0) / rules.yaml(v3.40.0) / channels.yaml(v1.0.1)（带 version + sha256）
-├── publish/                ✅ gen_real.py(--check) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,publish,evaluate}.mjs（8 文件 1356 项）/ gen_baseline.py / baseline/frozen.json
+├── publish/                ✅ gen_real.py(--check) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,livedetail,publish,evaluate}.mjs（9 文件 1390 项）/ gen_baseline.py / baseline/frozen.json
 ├── evaluate/
 │   ├── backtest/           ✅ calibration / fit_temperature / calibrate_thresholds
 │   ├── ledger/ clv_close/ clv_snapshot/   ✅ ledger.py / clv_close.py / clv_snapshot.py
@@ -195,7 +196,7 @@ hg 温度 T=4.0 时 logloss ≈ 0.6931（≈硬币）→ `channels.yaml` 标 `ed
 | # | 门槛 | 现状 |
 |---|---|---|
 | 1 | 同 manifest 重跑 → 逐字节一致 | ✅ `--verify` 比对 predictions.json sha |
-| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 8 文件 1356/1356（含 engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3；publish/evaluate 出口与只读守卫） |
+| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 9 文件 1390/1390（含 engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3；publish/evaluate 出口与只读守卫） |
 | 3 | 5278 场前向 Brier/LogLoss/ECE 不退化 | ⚠ 已算 logloss/ECE，未与旧基线对照 |
 | 4 | 分档单调性 ★1→★5 严格递增 | ✅ hk/tg 已验证；hg 无 edge 已剔除 |
 | 5 | 样本外 CLV>0 占比不显著低于旧系统 | ⚠ clv_snapshot 已落 1 份，clv_close 如实报 insufficient_history（需≥2 份，即等下一个水位） |
@@ -232,7 +233,7 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 | # | 门槛 | 状态 | 证据 |
 |---|---|---|---|
 | 1 | 同 manifest 重跑逐字节一致 | ✅ | `gen_real.py --check`：4 产物逐字节一致 |
-| 2 | `125/125` + 冻结基线 diff 在阈值内 | ✅ | `publish/run_tests.mjs`：3 文件 1250/1250（engine_parity 1200/1200 + 数学 28/28 + config 22/22） |
+| 2 | `125/125` + 冻结基线 diff 在阈值内 | ✅ | `publish/run_tests.mjs`：9 文件 1390/1390（engine_parity 1200 + math 28 + config 22 + sources 34 + hkjc 13 + beidan 20 + livedetail 34 + publish 19 + evaluate 20） |
 | 3 | 5278 前向样本 Brier/LogLoss/ECE 不退化 | ✅ | `evaluate/shadow/lambda_compare.py`：10,687 场配对双跑，newton 对 legacy：Brier **−0.0256**、LogLoss **−0.0354**、ECE **−0.0164**（三项全优，`auto_apply: false`） |
 | 4 | ★1→★5 严格递增且 ECE 低于阈值 | ⚠️ | 全窗 hk 40.4/52.7/62.3/71.8/83.7 ✓；8 天实跑 tg 分档不单调（小样本，按用户口径不改规则） |
 | 5 | 样本外 CLV>0 占比不显著低于旧系统 | ⏳ | `clv_close` 快照不足 2 份 → 如实报 `insufficient_history` |
@@ -245,6 +246,6 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 1. LGBM v11（0.4995 / 120 场 / 深度 5 / lr 0.05）未迁入 JS 引擎（当前引擎是纯数学核，`engine_version` 为引擎文件哈希）。
 2. 冻结基线是 10,744 场（旧仓 4377 场 / 5278 前向样本子集未另冻，门槛 3 已用 10,687 配对样本替代闭环）。
 3. CLV 采集已自动化（Hermes cron `a7ce3b3f6d86` 每 20 分钟 `7,27,47`）：`clv_snapshot --live` 用 titan007 1x2d 全公司均值抓**未开赛**场次的即时欧赔 → append-only 快照；`clv_close` 改为逐场配对（出单价 = 最贴近 `predictions.generated_at` 的快照，收盘价 = 开赛前最后一份）。已跑通 n=77（`mean_clv 0.0`，出单瞬间与快照同刻，真 CLV 要等水位动）。配套 cron `b3513658ca58`（每日 13:20/17:20）跑 `run_pipeline.py` 影子出单——事实快照不刷新就没有当期场次可采。
-4. 源层：titan007 欧赔 + odds500 亚盘 + HKJC 已真联网（500 亚盘 1,123 行 / 420 场按 `(date, 竞彩编号)` 对齐 / 补 311 缺 AH / 与旧仓 titan 盘口一致 70.6%；HKJC 走 `ingest/sources/hkjc.py`，titan007 1x2d 按 cid=432 取马会开盘+当前赔率，实抓 148 场命中 121 场（81.8%），overround 1.102–1.147，MatchTime UTC→+08 与 facts 逐场一致 118/120）；北单走 `ingest/sources/beidan500.py`（500 `bjdc` 让球胜平负 3way 指数 + `bjdcsf` 胜负过关 2way 水位，开盘=3way/即时=2way，让球数停售后仍留页可补盘口；按期号+场次编号对齐，近 8 日 295 场盘口与旧仓 292/292 一致、补 3 缺、0 冲突；胜负过关页混篮球按 `matchtype="足球"` 剔除）；nowscore/伤停 仍走 `legacy_bridge`。
+4. 源层：titan007 欧赔 + odds500 亚盘 + HKJC 已真联网（500 亚盘 1,123 行 / 420 场按 `(date, 竞彩编号)` 对齐 / 补 311 缺 AH / 与旧仓 titan 盘口一致 70.6%；HKJC 走 `ingest/sources/hkjc.py`，titan007 1x2d 按 cid=432 取马会开盘+当前赔率，实抓 148 场命中 121 场（81.8%），overround 1.102–1.147，MatchTime UTC→+08 与 facts 逐场一致 118/120）；北单走 `ingest/sources/beidan500.py`（500 `bjdc` 让球胜平负 3way 指数 + `bjdcsf` 胜负过关 2way 水位，开盘=3way/即时=2way，让球数停售后仍留页可补盘口；按期号+场次编号对齐，近 8 日 295 场盘口与旧仓 292/292 一致、补 3 缺、0 冲突；胜负过关页混篮球按 `matchtype="足球"` 剔除）；伤停/阵容 + 技统(xG 代理) 走 `ingest/sources/livedetail.py`（`live.titan007.com/detail/{fid}cn.htm` 一页两段：`techCountAll` 表 → 近3/近10 进失球·被射门·控球率，xG 代理沿用旧仓口径 `(主进球+客失球)/2`；「首发阵容」段 → 主客队名/阵型/主教练/首选+替补球员及号码）。产物落**派生层** `ingest/derived/livedetail/<date>.json`（append-only，已有 fid 不覆写，`--force` 才重抓），事实层与 DB 一字不动；首发只在开赛前才公布 → 缺段记 `has_lineup:false` 可后补；12-16 实测 25 场 `has_xg 25 / has_lineup 22 / errors 0`。nowscore 仍走 `legacy_bridge`。
 5. 旧仓未改：`kh=0.75+0.5q` 4 处、`ai_analysis.py:2062` `as_completed` 无超时、`titan007_utils.fetch_url` 20s 不覆盖 DNS。
 6. ~~全窗 compute 慢~~ 已解决：poisson 热路径向量化后全窗 10,744 场 predict 26.6s。
