@@ -98,14 +98,22 @@ def main() -> int:
             if e.get("match_time"):
                 kick = _ts(e["match_time"])
                 break
-        # 出单价：时间上最贴近出单时刻（predictions.generated_at）的那份
-        if gen:
-            op = min(have, key=lambda se: abs(((se[0]["ts"] or gen) - gen).total_seconds()))[1]
-        else:
-            op = have[0][1]
+        # 只有 live 快照（titan007 即时欧赔）能观测水位变动；静态快照只是 facts 价格的复制，
+        # 拿它当开/收盘 = 恒 0，必须剔掉（否则 mean_clv 被 0 值淹没）。
+        have = [se for se in have if se[0].get("live")]
+        if not have:
+            skipped += 1
+            continue
+        # 开盘价：最早观测到的那份（初盘）。不能用「最贴近 generated_at」——
+        # 预测每轮重算，generated_at 永远是 now，会退化成 op==cl、CLV 恒 0。
+        op_s, op = have[0]
         # 收盘价：开赛前最后一份；都在开赛后则取最新一份
         pre = [se for se in have if (not kick or not se[0]["ts"] or se[0]["ts"] <= kick)]
-        cl = (pre[-1][1] if pre else have[-1][1])
+        cl_s, cl = (pre[-1] if pre else have[-1])
+        # 同一份快照当开/收盘 = 没有任何水位变动可观测，不计入（否则 0 值稀释 mean_clv）
+        if op_s is cl_s:
+            skipped += 1
+            continue
 
         if not op.get("implied") or not cl.get("implied"):
             skipped += 1
