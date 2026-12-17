@@ -102,10 +102,11 @@ eq(R.score_live, "", "status=3 且未过 150min 不写比分");
 eq(R.score_pre, "", "未开赛不写比分");
 
 const w = R.window || [];
-eq(w.length, 2, "北单在窗口内成行(竞彩非北单不成行/出窗剔除)");
-eq(w.map((r) => r.fid).sort(), ["1", "2"], "窗口选集 fid");
+eq(w.length, 3, "北单∪竞彩池在窗口内成行(出窗剔除)");
+eq(w.map((r) => r.fid).sort(), ["1", "2", "3"], "窗口选集 fid");
 ok(w.every((r) => r.date === "2026-12-17"), "date=窗口日不是开球日");
-ok(w.every((r) => r.beidan_no), "每行都有北单号");
+eq(w.filter((r) => r.beidan_no).length, 2, "北单行都带北单号");
+eq(w.find((r) => r.fid === "3").source, "jingcai", "竞彩池行标 source=jingcai 且无北单号");
 eq(w.find((r) => r.fid === "1").match_time, "2026-12-18 01:00", "跨日开球时间保留");
 eq(w.find((r) => r.fid === "2").jingcai_no, "周四001", "竞彩号只标注");
 eq(R.window_fallback, ["9"], "窗口无命中退全部北单");

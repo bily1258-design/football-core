@@ -246,8 +246,13 @@ def select_rows(all_matches, date_str):
     today = datetime.now().strftime("%Y-%m-%d")
     near = abs((datetime.strptime(date_str, "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days) <= 1
     rows_in = hit or (bd if near else [])
+    # 竞彩池扩容：bfdata 里带竞彩编号但不在北单池的场次，同 24h 窗口一并收（否则 jz 频道永远 0 覆盖）。
+    # 窗口空（历史日）时不收，避免把当日在售场次错标成历史日期。
+    have = {m["sid"] for m in rows_in}
+    jc_in = [m for m in all_matches
+             if _is_jingcai(m) and m["sid"] not in have and _window_hit(m["fields"], window)]
     rows = []
-    for m in rows_in:
+    for m in rows_in + jc_in:
         f = m["fields"]
         kt = fix_month(parse_time(f), date_str)
         rows.append({
@@ -260,7 +265,7 @@ def select_rows(all_matches, date_str):
             "score": _score_of(f, date_str),
             "beidan_no": str(f[59]).strip() if len(f) > 59 else "",
             "jingcai_no": jz_no.get(m["sid"], ""),
-            "source": "beidan",
+            "source": "beidan" if _is_beidan(m) else "jingcai",
             "low_priority": False,
         })
     return rows

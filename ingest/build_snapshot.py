@@ -52,6 +52,27 @@ def _enrich_live(facts):
     st["rec"] = len(rec)
     if not rec:
         return st
+    # 竞彩池扩容：bfdata 在售窗口里带竞彩编号、但存量 facts 没有的场次，补进事实层（jz 频道唯一取数口）
+    try:
+        from ingest.sources import zqdc
+        added = {}
+        for d in sorted({f.get("date") for f in rec if (f.get("date") or "") >= st["floor_date"]})[:3]:
+            net_rows = zqdc.fetch_day(d, workers=6)
+            have = {str(f.get("fid")) for f in rec if f.get("date") == d}
+            new_rows = [r for r in net_rows
+                        if str(r.get("fid")) not in have and r.get("date") == d
+                        and (r.get("jingcai_no") or "")]
+            if not new_rows:
+                added[d] = 0
+                continue
+            nf = normalize.normalize_results(zqdc.as_doc(new_rows), bd_by_key={}, jz_by_sid={})
+            facts.extend(nf)
+            rec.extend(nf)
+            added[d] = len(nf)
+        st["pool_added"] = added
+    except Exception as e:
+        st["pool_err"] = f"{type(e).__name__}: {e}"
+    st["rec_after_pool"] = len(rec)
     try:
         got, errs = hkjc.fetch_many([f.get("fid") for f in rec], workers=6)
         st["hk"] = dict(hkjc.attach_hkjc(rec, got or []), fetch_err=len(errs or []),
