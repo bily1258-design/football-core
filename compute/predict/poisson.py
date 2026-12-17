@@ -8,10 +8,24 @@ from compute.settings import CFG
 MAXG = int(CFG.poisson.max_goals)
 
 
+# 1/k! 预算表（到 64 球足够，避免每次调用 math.factorial）
+_INV_FACT = []
+_f = 1.0
+for _k in range(65):
+    if _k:
+        _f *= _k
+    _INV_FACT.append(1.0 / _f)
+
+
 def _pmf(lam: float, n: int) -> list[float]:
-    out, e = [], exp(-lam)
+    """P(X=k), k=0..n —— 递推 λ^k/k!，不归一化（调用方按需归一）。"""
+    e = exp(-lam)
+    out = []
+    pw = 1.0
+    inv = _INV_FACT
     for k in range(n + 1):
-        out.append(e * lam ** k / factorial(k))
+        out.append(e * pw * inv[k])
+        pw *= lam
     return out
 
 
@@ -25,21 +39,22 @@ def matrix(lh: float, la: float, max_goals: int = MAXG):
 
 
 def tri(lh: float, la: float, max_goals: int = MAXG):
-    """三向概率 (主胜, 平, 客胜)。"""
-    M = matrix(lh, la, max_goals)
-    n = max_goals + 1
-    home = draw = away = 0.0
-    for i in range(n):
-        row = M[i]
-        for j in range(n):
-            p = row[j]
-            if i > j:
-                home += p
-            elif i == j:
-                draw += p
-            else:
-                away += p
-    s = home + draw + away
+    """三向概率 (主胜, 平, 客胜)。
+
+    O(n) 而非 O(n²)：P(主胜)=Σ_i ph[i]·Σ_{j<i} pa[j]，平=Σ_i ph[i]·pa[i]，
+    客胜 = 总概率 − 前两者。矩阵归一化在比值里自然抵消（三向同乘 sh·sa）。
+    """
+    ph = _pmf(lh, max_goals)
+    pa = _pmf(la, max_goals)
+    cum = 0.0
+    home = 0.0
+    draw = 0.0
+    for i in range(max_goals + 1):
+        home += ph[i] * cum
+        draw += ph[i] * pa[i]
+        cum += pa[i]
+    s = sum(ph) * sum(pa)
+    away = s - home - draw
     return home / s, draw / s, away / s
 
 
