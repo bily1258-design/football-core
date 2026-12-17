@@ -244,7 +244,7 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 
 1. LGBM v11（0.4995 / 120 场 / 深度 5 / lr 0.05）未迁入 JS 引擎（当前引擎是纯数学核，`engine_version` 为引擎文件哈希）。
 2. 冻结基线是 10,744 场（旧仓 4377 场 / 5278 前向样本子集未另冻，门槛 3 已用 10,687 配对样本替代闭环）。
-3. CLV 已有 5 份快照（`mean_clv 0.0 / share_positive 0.0 / n 437`）——快照间隔内出单场次已收盘，水位不再动；需在「出单到开赛之间」再采两份才有真 CLV，门槛 5 仍待。
+3. CLV 采集已自动化（Hermes cron `a7ce3b3f6d86` 每 20 分钟 `7,27,47`）：`clv_snapshot --live` 用 titan007 1x2d 全公司均值抓**未开赛**场次的即时欧赔 → append-only 快照；`clv_close` 改为逐场配对（出单价 = 最贴近 `predictions.generated_at` 的快照，收盘价 = 开赛前最后一份）。已跑通 n=77（`mean_clv 0.0`，出单瞬间与快照同刻，真 CLV 要等水位动）。配套 cron `b3513658ca58`（每日 13:20/17:20）跑 `run_pipeline.py` 影子出单——事实快照不刷新就没有当期场次可采。
 4. 源层：titan007 欧赔 + odds500 亚盘 + HKJC 已真联网（500 亚盘 1,123 行 / 420 场按 `(date, 竞彩编号)` 对齐 / 补 311 缺 AH / 与旧仓 titan 盘口一致 70.6%；HKJC 走 `ingest/sources/hkjc.py`，titan007 1x2d 按 cid=432 取马会开盘+当前赔率，实抓 148 场命中 121 场（81.8%），overround 1.102–1.147，MatchTime UTC→+08 与 facts 逐场一致 118/120）；北单走 `ingest/sources/beidan500.py`（500 `bjdc` 让球胜平负 3way 指数 + `bjdcsf` 胜负过关 2way 水位，开盘=3way/即时=2way，让球数停售后仍留页可补盘口；按期号+场次编号对齐，近 8 日 295 场盘口与旧仓 292/292 一致、补 3 缺、0 冲突；胜负过关页混篮球按 `matchtype="足球"` 剔除）；nowscore/伤停 仍走 `legacy_bridge`。
 5. 旧仓未改：`kh=0.75+0.5q` 4 处、`ai_analysis.py:2062` `as_completed` 无超时、`titan007_utils.fetch_url` 20s 不覆盖 DNS。
 6. ~~全窗 compute 慢~~ 已解决：poisson 热路径向量化后全窗 10,744 场 predict 26.6s。

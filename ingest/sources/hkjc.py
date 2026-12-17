@@ -70,6 +70,17 @@ def parse_companies(text):
     return out
 
 
+def market_avg(text):
+    """全公司当前赔率均值（= 市场共识收盘价），CLV 快照用它当「市场隐含」基准。
+    无聚合行时按公司等权平均，去重同名公司自然被 cid 键收拢。"""
+    comp = parse_companies(text)
+    vals = [c["odds"] for c in comp.values() if all(x and x > 1.0 for x in c["odds"])]
+    if len(vals) < 3:
+        return None
+    n = len(vals)
+    return [round(sum(v[i] for v in vals) / n, 3) for i in range(3)]
+
+
 def _match_time(text):
     """MatchTime="2026,12-1,16,16,00,00" → '2026-12-16 24:00+8'：原始是 UTC，
     第二段形如 '07-1'（'-1' 是固定后缀）取 '-' 前为月，转中国时间。"""
@@ -98,6 +109,7 @@ def fetch_sid(sid) -> dict:
         "source": "titan007:hkjc", "fid": str(sid),
         "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "hk": hk or None, "pin": pin or None,
+        "market": market_avg(txt),
         "match_time": _match_time(txt),
         "n_companies": len(comp),
     }

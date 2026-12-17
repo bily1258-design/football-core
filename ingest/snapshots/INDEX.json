@@ -1693,6 +1693,17 @@
     "total_matches": 10749
    },
    "written_at": "2026-12-17 01:03:36"
+  },
+  "2026-12-18": {
+   "file": "matches_20261218.json",
+   "sha256": "1273cb51021f3881d570f60e74da9dd9626670ecd30aee6827c2f4526f67796c",
+   "n": 28,
+   "watermark": {
+    "results_generated_at": "2026-12-17 12:24:36",
+    "latest_match_time": "2026-12-18 04:45",
+    "total_matches": 10779
+   },
+   "written_at": "2026-12-17 13:00:31"
   }
  },
  "superseded": [

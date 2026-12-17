@@ -2,14 +2,17 @@
 """evaluate/clv_close/clv_close.py — CLV（仅评估，不改任何阈值）。
 
 CLV = 收盘市场隐含概率 − 出单时市场隐含概率（按出单方向）。
-数据来自 evaluate/clv_snapshot/snapshots/*.json（首份=出单价，末份=收盘价）。
-快照不足两份时如实报 insufficient_history，不编数。
+数据来自 evaluate/clv_snapshot/snapshots/*.json：
+  · 出单价 = 时刻最接近 dist/predictions.json 的 generated_at 的那份快照
+  · 收盘价 = 该场开赛前最后一份含它的快照（开赛后水位冻结，故取不到就退化为最新一份）
+快照不足两份 / 无交集时如实报 insufficient_history / no_overlap，不编数。
 用法：python3 evaluate/clv_close/clv_close.py
 """
 from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,48 +23,116 @@ OUT = ROOT / "evaluate" / "clv_close" / "clv_close.json"
 PICK2IDX = {"home": 0, "draw": 1, "away": 2}
 
 
+def _stamp_key(s: str) -> str:
+    """水位戳可比：'2026-12-17 12:24:36' → '20261217T122436'。"""
+    d = s.replace("-", "").replace(":", "").replace(" ", "T")
+    return d.rstrip("Z")
+
+
+def _ts(s: str):
+    try:
+        return datetime.strptime(_stamp_key(s)[:15], "%Y%m%dT%H%M%S")
+    except (ValueError, IndexError):
+        return None
+
+
+def load_snaps():
+    out = []
+    if not SNAP_DIR.exists():
+        return out
+    for p in sorted(SNAP_DIR.glob("*.json")):
+        try:
+            b = json.loads(p.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            continue
+        out.append({"file": p.name, "stamp": b.get("stamp") or p.stem,
+                    "ts": _ts(b.get("stamp") or p.stem) or None,
+                    "fids": b.get("fids") or {}, "live": bool(b.get("live"))})
+    out.sort(key=lambda s: _stamp_key(str(s["stamp"])))
+    return out
+
+
 def main() -> int:
-    snaps = sorted(SNAP_DIR.glob("*.json")) if SNAP_DIR.exists() else []
-    body = {"n_snapshots": len(snaps), "snapshots": [s.name for s in snaps],
-            "rule": "CLV 只读，不进生产阈值；样本不足时报 insufficient_history"}
+    snaps = load_snaps()
+    body = {"n_snapshots": len(snaps),
+            "snapshots": [s["file"] for s in snaps],
+            "n_live": sum(1 for s in snaps if s["live"]),
+            "rule": "CLV 只读，不进生产阈值；auto_apply=false；样本不足时报 insufficient_history"}
 
     if len(snaps) < 2:
         body.update({"status": "insufficient_history", "n": 0, "mean_clv": None,
                      "share_positive": None,
-                     "note": "需要至少两份赔率快照（出单前 + 收盘前）才能算 CLV"})
-        OUT.parent.mkdir(parents=True, exist_ok=True)
-        OUT.write_text(json.dumps(body, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
-        print(json.dumps({"status": "insufficient_history", "n_snapshots": len(snaps)}, ensure_ascii=False))
-        return 0
+                     "note": "需要至少两份赔率快照（出单时 + 收盘前）才能算 CLV"})
+        return _write(body)
 
-    first = json.loads(snaps[0].read_text())["fids"]
-    last = json.loads(snaps[-1].read_text())["fids"]
-    pred = json.loads(PRED.read_text()) if PRED.exists() else {}
+    pred = json.loads(PRED.read_text(encoding="utf-8")) if PRED.exists() else {}
     rows = pred.get("predictions", [])
+    gen = _ts(pred.get("generated_at") or "") or (snaps[-1]["ts"] or None)
 
-    vals = []
+    vals, detail, skipped = [], [], 0
     for r in rows:
         fid = str(r.get("fid"))
-        hk = (r.get("channels") or {}).get("hk")
-        if not hk or int(hk.get("star") or 0) < 1:
+        chans = r.get("channels") or {}
+        rec = None
+        for ch in ("hk", "tg"):
+            c = chans.get(ch)
+            if c and int(c.get("star") or 0) >= 1 and c.get("pick") in PICK2IDX:
+                rec = c
+                break
+        if not rec:
+            skipped += 1
             continue
-        idx = PICK2IDX.get(hk.get("pick"))
-        a, b = first.get(fid), last.get(fid)
-        if idx is None or not a or not b:
+        idx = PICK2IDX[rec["pick"]]
+
+        have = []
+        for s in snaps:
+            e = s["fids"].get(fid)
+            if e and e.get("implied"):
+                have.append((s, e))
+        if not have:
+            skipped += 1
             continue
-        if not a.get("implied") or not b.get("implied"):
+
+        kick = None
+        for _, e in have:
+            if e.get("match_time"):
+                kick = _ts(e["match_time"])
+                break
+        # 出单价：时间上最贴近出单时刻（predictions.generated_at）的那份
+        if gen:
+            op = min(have, key=lambda se: abs(((se[0]["ts"] or gen) - gen).total_seconds()))[1]
+        else:
+            op = have[0][1]
+        # 收盘价：开赛前最后一份；都在开赛后则取最新一份
+        pre = [se for se in have if (not kick or not se[0]["ts"] or se[0]["ts"] <= kick)]
+        cl = (pre[-1][1] if pre else have[-1][1])
+
+        if not op.get("implied") or not cl.get("implied"):
+            skipped += 1
             continue
-        vals.append(round(b["implied"][idx] - a["implied"][idx], 4))
+        clv = round(cl["implied"][idx] - op["implied"][idx], 4)
+        vals.append(clv)
+        if len(detail) < 40:
+            detail.append({"fid": fid, "pick": rec["pick"], "star": rec.get("star"),
+                           "open": op["implied"][idx], "close": cl["implied"][idx], "clv": clv})
 
     body.update({
         "status": "ok" if vals else "no_overlap",
         "n": len(vals),
+        "skipped": skipped,
         "mean_clv": round(sum(vals) / len(vals), 4) if vals else None,
         "share_positive": round(sum(1 for v in vals if v > 0) / len(vals), 4) if vals else None,
+        "out_ts": str(gen) if gen else None,
+        "detail": detail,
+        "auto_apply": False,
     })
+    return _write(body)
+
+
+def _write(body: dict) -> int:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(body, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
-    print(json.dumps({k: body[k] for k in ("status", "n", "mean_clv", "share_positive")},
+    print(json.dumps({k: body.get(k) for k in ("status", "n", "mean_clv", "share_positive")},
                      ensure_ascii=False))
     return 0
 
