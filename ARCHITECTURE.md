@@ -17,7 +17,7 @@
 ```
 football-core/
 ├── ingest/                 ✅ 多源 → 逐日快照 → 对齐 → 主库（10,744 场 / 158 天）
-│   ├── sources/            ⚠ legacy_bridge(只读旧库) + titan007 欧赔；500/HKJC/nowscore/beidan/伤停 待建
+│   ├── sources/            ✅ titan007 欧赔 + odds500 亚盘(真联网)；⚠ HKJC/nowscore/beidan/伤停 仍走 legacy_bridge
 │   ├── snapshots/          ✅ matches_YYYYMMDD.json（不可变，拒覆写）
 │   ├── align/              ✅ normalize(联赛中文/AH 合并/符号归正) + dedup(双键去重)
 │   └── football.db         ✅ 唯一建模读源（run_meta / facts / predictions）
@@ -245,7 +245,6 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 1. LGBM v11（0.4995 / 120 场 / 深度 5 / lr 0.05）未迁入 JS 引擎（当前引擎是纯数学核，`engine_version` 为引擎文件哈希）。
 2. 冻结基线是 10,744 场（旧仓 4377 场 / 5278 前向样本子集未另冻，门槛 3 已用 10,687 配对样本替代闭环）。
 3. CLV 需 ≥2 份快照才有值（当前 1 份，等下一个水位）。
-4. 源层只有 titan007 欧赔是真联网，其余全走 `legacy_bridge`（500/HKJC/nowscore/beidan/伤停 未接）。
+4. 源层：titan007 欧赔 + odds500 亚盘已真联网（500 亚盘 1,123 行 / 420 场按 `(date, 竞彩编号)` 对齐 / 补 311 缺 AH / 与旧仓 titan 盘口一致 70.6%，差异均为 ±0.25 水位移动）；HKJC/nowscore/beidan/伤停 仍走 `legacy_bridge`。
 5. 旧仓未改：`kh=0.75+0.5q` 4 处、`ai_analysis.py:2062` `as_completed` 无超时、`titan007_utils.fetch_url` 20s 不覆盖 DNS。
-6. 全窗 compute 慢：468 场 ≈ 90s → 10,744 场约 35 分钟，需向量化才能进日常调度。
-7. 新仓无 git remote（本地 commit 已做，gh token 报失效）。
+6. ~~全窗 compute 慢~~ 已解决：poisson 热路径向量化后全窗 10,744 场 predict 26.6s。

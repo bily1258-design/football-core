@@ -1,0 +1,228 @@
+"""ingest/sources/odds500.py — 500.com 亚盘/竞彩列表 真联网源。
+
+数据面（无 WAF 静态端点）：
+  1) 亚盘/欧赔 XML：
+     今日 https://www.500.com/static/public/jczq/xml/odds/odds.xml
+     历史 https://www.500.com/static/public/jczq/xml/hisdata/YYYY/MMDD/odds.xml
+     <match id="165875" processdate="2026-09-18" processname="5001">   # 5001 -> 周五001
+       <europe avg=".." wl=".." am=".." lb=".." bet365=".." hg=".."/>
+       <asian  am="0.980,一球,0.800" lb="" bet365="0.950,一球,0.850" hg="1.010,一球,0.810"/>
+  2) 竞彩列表 https://trade.500.com/jczq/ → tr.bet-tb-tr 行上的 data-* 属性
+     data-infomatchid(=XML match id) / data-fixtureid(=titan fid) / 周日001 编号 /
+     data-homesxname / data-awaysxname / data-matchdate / data-matchtime / data-simpleleague
+     data-rangqiu(让球，主让为负的原生符号)
+
+口径：本仓 canonical 盘口 = 主让为正。500 的 asian 文本（"一球"）本身就是
+「主队让 1 球」，因此直接取正号；rangqiu 属性是「主让为负」，入库前取负翻转。
+
+统一返回：[{"source":"odds500","info_id","code","fid","date","time","league","home","away",
+            "hcp","asian":{"hg":{"home_water","handicap","handicap_text","away_water"},"am":{...}},
+            "europe":{...},"fetched_at"}]
+"""
+from __future__ import annotations
+
+import gzip
+import re
+import time
+import urllib.request
+
+UA = ("Mozilla/5.0 (Linux; Android 13; Mi 11 Lite) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36")
+XML_TODAY = "https://www.500.com/static/public/jczq/xml/odds/odds.xml"
+XML_HIS = "https://www.500.com/static/public/jczq/xml/hisdata/{y}/{m}{d}/odds.xml"
+JCZQ_PAGE = "https://trade.500.com/jczq/"
+CN_DOW = {"1": "周一", "2": "周二", "3": "周三", "4": "周四", "5": "周五", "6": "周六", "7": "周日"}
+
+# 盘口文本 → 让球数（主让为正）。500 原文用全称（"平手/半球"）与简写（"平/半"）混用，两套都收。
+_LINES = {
+    "平手": 0.0, "平手/半球": 0.25, "平/半": 0.25, "半球": 0.5, "半球/一球": 0.75, "半/一": 0.75,
+    "一球": 1.0, "一球/球半": 1.25, "一/球半": 1.25, "球半": 1.5,
+    "球半/两球": 1.75, "球半/两": 1.75, "两球": 2.0,
+    "两球/两球半": 2.25, "两/两半": 2.25, "两球半": 2.5, "两球半/三球": 2.75, "三球": 3.0,
+    "三球/三球半": 3.25, "三球半": 3.5,
+}
+
+
+def handicap_line(text):
+    """'一球' -> 1.0（主让为正）；'受半球' -> -0.5；'受平手/半球' -> -0.25；未知返回 None。"""
+    if not text:
+        return None
+    t = str(text).strip().replace(" ", "").replace("／", "/")
+    sign = 1.0
+    if t.startswith("受"):
+        sign, t = -1.0, t[1:]
+    v = _LINES.get(t)
+    return None if v is None else sign * v
+
+
+def _get(url: str, timeout: int = 40) -> str:
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA, "Referer": "https://trade.500.com/bjdcsf/",
+        "Accept-Language": "zh-CN,zh;q=0.9"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read()
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("gbk", errors="replace")
+
+
+def parse_asian(v: str):
+    """'0.980,一球,0.800' -> {home_water, handicap, handicap_text, away_water}"""
+    if not v:
+        return None
+    p = [x.strip() for x in v.split(",")]
+    if len(p) != 3:
+        return None
+    try:
+        hw, aw = float(p[0]), float(p[2])
+    except ValueError:
+        return None
+    return {"home_water": hw, "handicap": handicap_line(p[1]),
+            "handicap_text": p[1], "away_water": aw}
+
+
+def fetch_odds_xml(date: str | None = None) -> dict:
+    """{info_id: {"code","date","asian":{hg,am,lb,bet365},"europe":{...}}}"""
+    if date:
+        y, m, d = date.split("-")
+        url = XML_HIS.format(y=y, m=m, d=d)
+    else:
+        url = XML_TODAY
+    try:
+        txt = _get(url)
+    except Exception:
+        # 当日赛程只挂在 odds.xml（his 端点当天会 404）；回退后按 processdate 过滤
+        if not date:
+            raise
+        txt = _get(XML_TODAY)
+        keep_date = date
+    else:
+        keep_date = None
+    out = {}
+    for blk in re.findall(r"<match\b[^>]*>.*?</match>", txt, re.S):
+        mid = re.search(r'id="(\d+)"', blk)
+        pname = re.search(r'processname="(\d+)"', blk)
+        if not (mid and pname):
+            continue
+        p = pname.group(1)
+        code = CN_DOW.get(p[0], "?") + p[1:].zfill(3)
+        pdate = re.search(r'processdate="([\d-]+)"', blk)
+
+        def attrs(tag):
+            m = re.search(rf"<{tag} ([^>]*?)/>", blk)
+            return dict(re.findall(r'(\w+)="([^"]*)"', m.group(1))) if m else {}
+
+        out[mid.group(1)] = {"code": code, "date": pdate.group(1) if pdate else "",
+                             "asian": attrs("asian"), "europe": attrs("europe")}
+    if keep_date:
+        out = {k: v for k, v in out.items() if v["date"] == keep_date}
+    return out
+
+
+def fetch_jczq_page() -> list:
+    """竞彩列表行 → [{code, info_id, fid, home, away, date, time, hcp, league}]"""
+    txt = _get(JCZQ_PAGE)
+    rows = []
+    for tr in re.findall(r'<tr class="bet-tb-tr".*?</tr>', txt, re.S):
+        a = dict(re.findall(r'data-([a-z]+)="([^"]*)"', tr))
+        cm = re.search(r"周[一二三四五六日]\d{3}", tr)
+        rows.append({"code": cm.group(0) if cm else "",
+                     "info_id": a.get("infomatchid", ""), "fid": a.get("fixtureid", ""),
+                     "home": a.get("homesxname", ""), "away": a.get("awaysxname", ""),
+                     "date": a.get("matchdate", ""), "time": a.get("matchtime", ""),
+                     "hcp": a.get("rangqiu", ""), "league": a.get("simpleleague", "")})
+    return rows
+
+
+def fetch(date: str | None = None) -> list:
+    """统一 payload：亚盘（皇冠 hg 优先 / 澳门 am 回退）合并竞彩列表。"""
+    xml = fetch_odds_xml(date)
+    page = {r["info_id"]: r for r in fetch_jczq_page() if r["info_id"]}
+    ts = time.strftime("%Y-%m-%d %H:%M:%S")
+    out = []
+    for mid, v in xml.items():
+        hg = parse_asian(v["asian"].get("hg", ""))
+        am = parse_asian(v["asian"].get("am", ""))
+        if not (hg or am):
+            continue
+        r = page.get(mid, {})
+        out.append({"source": "odds500", "info_id": mid, "code": v["code"],
+                    "fid": str(r.get("fid", "")), "date": v["date"] or r.get("date", ""),
+                    "time": r.get("time", ""), "league": r.get("league", ""),
+                    "home": r.get("home", ""), "away": r.get("away", ""),
+                    "hcp": r.get("hcp", ""), "asian": {"hg": hg, "am": am},
+                    "europe": v["europe"], "fetched_at": ts})
+    return out
+
+
+def attach_ah(facts: list, rows: list) -> dict:
+    """把 500 亚盘挂到 facts 的 markets.ah。
+
+    对齐键优先级：① 500 行的 fid（== titan sid，需 trade.500.com 列表页可解析）
+    ② (date, 竞彩编号) —— facts.ids.jingcai_no 与 500 的 processname 编号（如 周四001）。
+    只补缺，不覆盖已有 ah；已有 ah 的场次只做一致性计数（conflict）。返回统计。
+    """
+    by_fid = {str(r["fid"]): r for r in rows if r.get("fid")}
+    by_code = {(str(r.get("date") or ""), str(r.get("code") or "")): r
+               for r in rows if r.get("code")}
+    hit = miss = conflict = filled = by_code_hit = 0
+    for f in facts:
+        fid = str(f.get("fid") or "")
+        code = str((f.get("ids") or {}).get("jingcai_no") or "")
+        r = by_fid.get(fid)
+        if r:
+            by_code_hit += 0
+        elif code:
+            r = by_code.get((str(f.get("date") or ""), code))
+            if r:
+                by_code_hit += 1
+        if not r:
+            miss += 1
+            continue
+        hit += 1
+        asian = r.get("asian") or {}
+        # 旧仓 titan 亚盘同源于澳门盘，优先用 am 对账/落库，hg（皇冠）仅作参考
+        book = "am" if (asian.get("am") or {}).get("handicap") is not None else "hg"
+        hq = asian.get(book)
+        if not hq or hq.get("handicap") is None:
+            continue
+        mk = f.setdefault("markets", {})
+        cur = mk.get("ah")
+        if cur and cur.get("handicap") is not None:
+            if abs(cur["handicap"] - hq["handicap"]) > 1e-9:
+                conflict += 1
+            continue
+        mk["ah"] = {"handicap": hq["handicap"], "handicap_raw": hq["handicap"],
+                    "handicap_text": hq["handicap_text"],
+                    "home_water": hq["home_water"], "away_water": hq["away_water"],
+                    "src": f"odds500_{book}"}
+        f["asian_source"] = "cur"
+        filled += 1
+    return {"rows": len(rows), "facts": len(facts), "matched": hit, "missed": miss,
+            "filled": filled, "conflict": conflict, "by_code": by_code_hit}
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date", help="YYYY-MM-DD；省略=今日实时")
+    ap.add_argument("--out", help="落盘 JSON 路径")
+    a = ap.parse_args()
+    rows = fetch(a.date)
+    print(f"500.com 亚盘源: {len(rows)} 场")
+    for r in rows[:8]:
+        hg = (r["asian"].get("hg") or r["asian"].get("am") or {})
+        print(f"  {r['code']} fid={r['fid']} {r['date']} {r['time']} {r['league']} "
+              f"{r['home']} vs {r['away']} | {hg.get('handicap_text')} "
+              f"{hg.get('handicap')} {hg.get('home_water')}/{hg.get('away_water')}")
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as fh:
+            json.dump({"generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                       "source": "www.500.com static odds.xml + trade.500.com/jczq",
+                       "count": len(rows), "matches": rows}, fh, ensure_ascii=False, indent=1)
+        print("已落盘:", a.out)
