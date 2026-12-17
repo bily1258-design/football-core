@@ -69,6 +69,14 @@ def total_goals_dist(lh: float, la: float, max_goals: int = MAXG):
     return out
 
 
+def dist8(lh: float, la: float, max_goals: int = MAXG):
+    """总进球 8 档分布（0..6 各一档，7+ 折叠）：与旧看板 v2.dist 同构，和为 1。"""
+    d = total_goals_dist(lh, la, max_goals)
+    bins = [d.get(g, 0.0) for g in range(7)]
+    bins.append(max(0.0, 1.0 - sum(bins)))
+    return [round(p, 4) for p in bins]
+
+
 def top_total_goals(lh: float, la: float, k: int = 3):
     d = total_goals_dist(lh, la)
     return sorted(({"total_goals": g, "prob": round(p, 4)} for g, p in d.items()),

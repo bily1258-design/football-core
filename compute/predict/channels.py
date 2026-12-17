@@ -24,6 +24,27 @@ def _skip(ch, reason):
     return {"channel": ch, "status": "skip", "reason": reason}
 
 
+def display(fact):
+    """看板展示字段（纯格式化，口径见 fmt.py；不做任何概率/星级计算）。"""
+    from compute.predict import fmt
+    m = fact.get("markets") or {}
+    ids = fact.get("ids") or {}
+    ah = m.get("ah") or {}
+    hcap = ah.get("handicap")
+    return {
+        "t": fmt.hhmm(fact.get("match_time") or ""),
+        "sd": fmt.win_day(fact.get("date") or "", fact.get("match_time") or ""),
+        "lg": fact.get("league") or "",
+        "h": fact.get("home") or "",
+        "a": fact.get("away") or "",
+        "sc": fact.get("score") or "",
+        "bn": ids.get("beidan_no") or "",
+        "jn": ids.get("jingcai_no") or "",
+        "od": (m.get("1x2") or {}).get("odds") or [],
+        "ah": {"t": fmt.handicap_body(hcap) if hcap is not None else "", "w": ah.get("home_water")},
+    }
+
+
 def base_engine(fact):
     """通用引擎：欧赔 → 去水 → λ 反解 → 泊松。返回 (ctx, err)。"""
     m = (fact.get("markets") or {})
@@ -95,6 +116,7 @@ def ch_hg(fact, ctx):
     away_txt = ("客队让%s" % -hcap) if hcap < 0 else (("客队受让%s" % hcap) if hcap > 0 else "客队平手")
     return {"channel": "hg", "status": "ok", "pick": "home" if idx == 0 else "away",
             "pick_cn": home_txt if idx == 0 else away_txt,
+            "probs": [round(x, 4) for x in p2],
             "prob": round(prob, 4), "cover_prob": round(prob, 4), "star": st,
             "handicap": hcap, "gap_watch": bool(gap), "notes": notes}
 
@@ -146,9 +168,11 @@ def predict_fact(fact, channels=("hk", "tg", "hg", "bd", "jz"), pool_probs=None)
         "engine": {
             "status": "ok", "lh": ctx["lh"], "la": ctx["la"],
             "lsum": round(ctx["lh"] + ctx["la"], 4),
+            "dist": poisson.dist8(ctx["lh"], ctx["la"]),
             "devig": [round(x, 4) for x in ctx["devig"]],
             "devig_method": ctx["devig_method"], "devig_k": round(ctx["devig_k"], 4),
             "lambda": ctx["lam"], "tri": [round(x, 4) for x in ctx["tri"]],
         },
         "channels": out, "skipped": skipped,
+        "display": display(fact),
     }

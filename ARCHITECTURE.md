@@ -27,7 +27,7 @@ football-core/
 │   ├── engine/             ✅ src/{config,dewater,poisson,lambda,stars,predict}.mjs + build.mjs → dist/engine.final.js（19,744B，纯 JS 数学核，不含 LGBM）
 │   └── predict/            ✅ dewater → lambda_solver(Newton) → poisson → stars → channels → parlay → pipeline
 ├── config/                 ✅ lambda.yaml(v2.0.0) / rules.yaml(v3.40.0) / channels.yaml(v1.0.1)（带 version + sha256）
-├── publish/                ✅ gen_real.py(--check) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,livedetail,publish,evaluate}.mjs（9 文件 1390 项）/ gen_baseline.py / baseline/frozen.json
+├── publish/                ✅ gen_real.py(--check) / gen_v2.py(v2 同构导出) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,livedetail,publish,evaluate,zqdc,livedetail,thresholds,v2}.mjs（12 文件 1459 项）/ gen_baseline.py / baseline/frozen.json
 ├── evaluate/
 │   ├── backtest/           ✅ calibration / fit_temperature / calibrate_thresholds
 │   ├── ledger/ clv_close/ clv_snapshot/   ✅ ledger.py / clv_close.py / clv_snapshot.py
@@ -63,10 +63,28 @@ python3 run_pipeline.py ... --verify                                     # publi
 python3 run_pipeline.py ... --from compute                               # 指定起始阶段
 python3 publish/gen_real.py --check                                      # publish 幂等校验（逐字节）
 python3 publish/gen_baseline.py && node publish/run_tests.mjs            # 重冻基线 + 跑测试
-node publish/run_tests.mjs                                               # 实跑结果：10 文件 / 1417-1417 通过
+node publish/run_tests.mjs                                               # 实跑结果：12 文件 / 1459-1459 通过
+python3 publish/gen_v2.py                                                # v2 同构导出 dist/product/v2.json（旧看板字段）
 ```
 
 续跑语义（已实现，`compute/manifest.py`）：
+
+⚠️ `--from compute`（或任何跳过 ingest 的跑法）会让 `cards.json` 的 provenance 与
+ledger 的水位戳为空 —— 水位戳只由 ingest 阶段写。跳过 ingest 后
+`publish_guard`/`evaluate_guard` 各挂 1 项（「每张卡 provenance 五项齐全」、「ledger 带水位戳」）。
+验收前请跑完整链（`run_pipeline.py --since ... --until ...`）。
+
+v2 同构导出（`publish/gen_v2.py` → `dist/product/v2.json`，已挂进 gen_real 的 publish 阶段）：
+
+- 字段与旧看板 `docs/data/v2.json` 同名同义（顶层 id/d/t/sd/lg/h/a/sc/bn/jn/od/ah/lam/dist/
+  pred/pp/warn/watch/hit/src + 频道 hk/tg/hg/bd/jz）。
+- **只读** `dist/predictions.json`，不读 DB、不重算概率与星级（`test_v2` 源码契约守着）；
+  展示字段由 compute 侧写进 `row.display`，`dist` 8 档由 engine 侧 `poisson.dist8` 给。
+- 新仓没有的口径一律 `null`（`imp` / `cns` / `alt_adj` / `lg` / `dp` / `wraw` / `up`），不伪造。
+- 缺盘口的频道整条不输出（不是 0 分假记录）：当前 `jz` 覆盖率 0 —— 竞彩让球盘
+  `markets.jz` 已接入（`odds500.attach_ah` 取 `data-rangqiu` 取负翻转），但只当日/在售，
+  且 `facts.ids.jingcai_no` 大面积空、500 的 fid ≠ titan fid → 对齐失效，需补编号/队名对齐。
+- 它还不是看板的线上数据源：旧仓 `docs/data/v2.json` 未被动，切线上要等 3 交易日影子双跑。
 
 ```text
 stage_ok(m, stage):
@@ -196,12 +214,12 @@ hg 温度 T=4.0 时 logloss ≈ 0.6931（≈硬币）→ `channels.yaml` 标 `ed
 | # | 门槛 | 现状 |
 |---|---|---|
 | 1 | 同 manifest 重跑 → 逐字节一致 | ✅ `--verify` 比对 predictions.json sha |
-| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 10 文件 1417/1417（含 engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3；publish/evaluate 出口与只读守卫；zqdc+form+快照幂等 27 项） |
+| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 12 文件 1459/1459（含 engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3；publish/evaluate 出口与只读守卫；zqdc+form+快照幂等 27 项；v2 同构导出 24 项；阈值标定 18 项） |
 | 3 | 5278 场前向 Brier/LogLoss/ECE 不退化 | ⚠ 已算 logloss/ECE，未与旧基线对照 |
 | 4 | 分档单调性 ★1→★5 严格递增 | ✅ hk/tg 已验证；hg 无 edge 已剔除 |
 | 5 | 样本外 CLV>0 占比不显著低于旧系统 | ⚠ clv_snapshot 已落 1 份，clv_close 如实报 insufficient_history（需≥2 份，即等下一个水位） |
 | 6 | 任意阶段中断续跑 ≡ 全链重跑 | ✅ stage_ok + 产物 sha |
-| 7 | 只有一个 publish 出口，其余带 deprecated + 复活条件 | ✅ publish/gen_real.py 是唯一产物出口（3 产物 + 印章），其余按 §6 标注 |
+| 7 | 只有一个 publish 出口，其余带 deprecated + 复活条件 | ✅ publish/gen_real.py 是唯一产物出口（5 产物 + 印章：config / engine.final.js / cards.json / engine_version.json / v2.json），其余按 §6 标注 |
 | 8 | 每条出单可追 run_id / 水位戳 / config_version / engine_version / rule_version | ✅ 写进 predictions.json + publish_stamp.json |
 
 **自动下线条件**（不人工找理由）：CLV 连续 N 窗口为负 / ECE 超阈值 / ★5 单调性破掉 / 前向阈值离散度超限 → 自动停该频道并出影子报告。

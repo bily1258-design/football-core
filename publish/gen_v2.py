@@ -1,0 +1,228 @@
+"""publish/gen_v2.py — v2 同构导出：dist/predictions.json → dist/product/v2.json。
+
+目的：让旧看板（football-dashboard/docs/data/v2.json 渲染层）能用新仓产物直接喂。
+纪律：
+  * 只读 dist/predictions.json（+ manifest 的版本戳），不读 DB、不重算概率/星级；
+  * 不写旧仓任何文件（旧仓只读）；产物落新仓 dist/product/（不入 git）；
+  * 新仓没有的口径一律写 null（imp / cns / alt_adj / lg / dp / wraw…），绝不伪造；
+  * 频道缺盘口（如 markets.jz 未采集）→ 该频道整体不输出（不是 0 分假记录）。
+
+字段对照（旧 v2 → 本文件）：
+  顶层  id/d/t/sd/lg/h/a/sc/bn/jn/od/ah/lam/dist/pred/pp/warn/watch/hit/src
+  频道  hk{ht,p,d,star,odds,engine} / tg{g,star,cov,pick,d} /
+        hg{h,ht,p,d,star} / bd{h,ht,p,d,p_,star,odds} / jz{d,p,p3,d3,h,hcp,o,star}
+
+用法: python3 publish/gen_v2.py [--pred dist/predictions.json] [--out dist/product/v2.json] [--check]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# 主推优先级：先 HKJC 主客和，再让球/总进球（星级最高的胜出，同星按此序）
+PRIORITY = ("hk", "tg", "bd", "hg", "jz")
+STAR_CH = ("hk", "tg", "bd", "hg", "jz")
+
+# 旧看板 hk 频道名 / 让球盘方向字面
+HK_HT = "HKJC 主客和"
+ONE_TWO_THREE = ["主", "和", "客"]
+TG_ORDER = "goals"
+
+
+def _body(h):
+    from compute.predict import fmt
+    return fmt.handicap_body(h) if h is not None else ""
+
+
+def _hk(rec, od):
+    d = {"home": "主", "draw": "和", "away": "客"}.get(rec.get("pick"), "")
+    return {
+        "h": None, "ht": HK_HT, "p": rec.get("probs") or [], "d": d,
+        "act": None, "star": rec.get("star"), "lg": 0, "dp": 0, "alt_adj": 0,
+        "hit": None, "engine": "football-core/hk", "odds": od,
+    }
+
+
+def _tg(rec):
+    top3 = rec.get("top3") or []
+    g = [[int(x["total_goals"]), x["prob"]] for x in top3]
+    return {
+        "g": g, "hit": None, "hit1": None, "star": rec.get("star"),
+        "cov": rec.get("cover_prob"),
+        "pick": g[0][0] if g else None,
+        "d": ("%d球" % g[0][0]) if g else "",
+    }
+
+
+def _hg(rec):
+    h = rec.get("handicap")
+    return {
+        "h": h, "ht": _body(h), "p": rec.get("probs") or [],
+        "d": "主" if rec.get("pick") == "home" else "客",
+        "star": rec.get("star"), "lg": -1, "dp": 0, "alt_adj": 0, "hit": None,
+        "water": None, "wraw": None, "up": None,
+    }
+
+
+def _bd(rec, mk):
+    h = rec.get("handicap")
+    pick = rec.get("pick")
+    return {
+        "h": h, "ht": _body(h), "p": rec.get("probs") or [],
+        "d": {"w": "主", "d": "和", "l": "客"}.get(pick, ""),
+        "p_": rec.get("prob"), "star": rec.get("star"), "lg": -1, "dp": 0,
+        "alt_adj": 0, "hit": None, "odds": (mk.get("odds") or None), "up": None,
+    }
+
+
+def _jz(rec, mk, pred, pp):
+    h = rec.get("handicap")
+    p3 = rec.get("probs") or []
+    o = {"d": pred, "p": pp, "hit": None}
+    hcp = {
+        "h": h, "ht": ("让" + _body(h)) if h is not None else "",
+        "p": p3, "d": rec.get("pick_cn"), "p_": rec.get("prob"),
+        "hit": None, "o": o, "p3": p3,
+    }
+    return {
+        "d": rec.get("pick_cn"), "p": rec.get("prob"),
+        "gap": 1 if rec.get("gap_watch") else 0, "star": rec.get("star"),
+        "h": int(h) if h is not None and float(h).is_integer() else h,
+        "alt_adj": 0, "hit": None, "p3": p3,
+        "d3": ["让胜", "让平", "让负"], "hcp": hcp, "o": o,
+        "watch": 1 if rec.get("gap_watch") else 0,
+    }
+
+
+def _main_pick(chs):
+    """主推 = 星级最高的频道记录（同星按 PRIORITY 序）。无任一频道 → (None, None)。"""
+    best = None
+    for ch in PRIORITY:
+        r = chs.get(ch)
+        if not r:
+            continue
+        key = (r.get("star") or 0)
+        if best is None or key > best[0]:
+            best = (key, ch, r)
+    if best is None:
+        return None, None, None
+    _, ch, r = best
+    cn = r.get("pick_cn") or ""
+    if ch == "hk":
+        cn = {"home": "主胜", "draw": "平局", "away": "客胜"}.get(r.get("pick"), "")
+    elif ch == "bd":
+        cn = {"w": "让胜", "d": "让平", "l": "让负"}.get(r.get("pick"), "")
+    elif ch == "hg":
+        cn = "主" if r.get("pick") == "home" else "客"
+    elif ch == "tg":
+        top = (r.get("top3") or [{}])[0].get("total_goals")
+        cn = ("%d球" % top) if top is not None else ""
+    return ch, cn, r.get("prob")
+
+
+def build(pred_doc):
+    rows = pred_doc.get("predictions") or []
+    out = []
+    for r in rows:
+        disp = r.get("display") or {}
+        chs = r.get("channels") or {}
+        eng = r.get("engine") or {}
+        od = disp.get("od") or []
+        _ch, pred, pp = _main_pick(chs)
+        any_gap = any((v or {}).get("gap_watch") for v in chs.values())
+        m = {
+            "id": str(r.get("fid") or ""),
+            "d": r.get("date") or "",
+            "t": disp.get("t") or "",
+            "sd": disp.get("sd") or "",
+            "lg": disp.get("lg") or "",
+            "h": disp.get("h") or "",
+            "a": disp.get("a") or "",
+            "sc": disp.get("sc") or "",
+            "bn": disp.get("bn") or "",
+            "jn": disp.get("jn") or "",
+            "pred": pred,
+            "pp": pp,
+            "od": od,
+            "warn": "⚠️" if any_gap else "🟢",
+            "src": "football-core",
+            "imp": None,
+            "ah": disp.get("ah") or {"t": "", "w": None},
+            "lam": eng.get("lsum"),
+            "dist": eng.get("dist") or [],
+            "cns": None,
+            "watch": 1 if any_gap else 0,
+            "hit": None,
+        }
+        if chs.get("bd"):
+            m["bd"] = _bd(chs["bd"], {})
+        if chs.get("hg"):
+            m["hg"] = _hg(chs["hg"])
+        if chs.get("hk"):
+            m["hk"] = _hk(chs["hk"], od)
+        if chs.get("jz"):
+            m["jz"] = _jz(chs["jz"], {}, pred, pp)
+        if chs.get("tg"):
+            m["tg"] = _tg(chs["tg"])
+        out.append(m)
+    out.sort(key=lambda x: (x["d"], x["t"], x["id"]))
+    v = pred_doc.get("versions") or {}
+    return {
+        "meta": {
+            "generated": pred_doc.get("generated_at"),
+            "run_id": pred_doc.get("run_id"),
+            "since": (pred_doc.get("window") or {}).get("since"),
+            "until": (pred_doc.get("window") or {}).get("until"),
+            "count": len(out),
+            "src": "football-core dist/predictions.json (只读)",
+            "versions": v,
+        },
+        "matches": out,
+    }
+
+
+def check(doc):
+    """结构自检：字段齐、dist 8 档归一、fid 唯一、频道键合法。"""
+    errs = []
+    seen = set()
+    for m in doc["matches"]:
+        mid = m["id"]
+        if mid in seen:
+            errs.append("dup id %s" % mid)
+        seen.add(mid)
+        for k in ("id", "d", "t", "sd", "lg", "h", "a", "od", "ah", "lam", "dist", "pred", "pp", "warn"):
+            if k not in m:
+                errs.append("%s missing %s" % (mid, k))
+        d = m.get("dist") or []
+        if d and (len(d) != 8 or abs(sum(d) - 1.0) > 0.02):
+            errs.append("%s dist bad len=%d sum=%.4f" % (mid, len(d), sum(d)))
+        for ch in ("hk", "tg", "hg", "bd", "jz"):
+            if ch in m and not isinstance(m[ch], dict):
+                errs.append("%s %s not dict" % (mid, ch))
+    return errs
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pred", default=str(ROOT / "dist" / "predictions.json"))
+    ap.add_argument("--out", default=str(ROOT / "dist" / "product" / "v2.json"))
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args(argv)
+
+    pred = json.loads(Path(a.pred).read_text())
+    doc = build(pred)
+    errs = check(doc)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
+    cov = {ch: sum(1 for m in doc["matches"] if ch in m) for ch in ("hk", "tg", "hg", "bd", "jz")}
+    print(json.dumps({"out": a.out, "count": doc["meta"]["count"], "coverage": cov,
+                      "errors": errs[:10], "n_errors": len(errs)}, ensure_ascii=False))
+    return 1 if (a.check and errs) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

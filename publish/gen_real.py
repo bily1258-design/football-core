@@ -133,6 +133,22 @@ def stamp(paths: list[Path]) -> dict:
     }
 
 
+def build_v2() -> Path | None:
+    """v2 同构导出（旧看板字段）。predictions.json 缺失则跳过；结构自检失败只告警不阻塞。"""
+    pred = DIST / "predictions.json"
+    if not pred.exists():
+        return None
+    import gen_v2
+    doc = gen_v2.build(json.loads(pred.read_text()))
+    errs = gen_v2.check(doc)
+    out = DIST / "product" / "v2.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if errs:
+        print(f"WARN v2 导出结构自检 {len(errs)} 项: {errs[:3]}")
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="幂等校验：重建后与印章逐字节比对")
@@ -144,6 +160,9 @@ def main() -> int:
     prod = build_product()
     evp = DIST / "engine_version.json"
     paths = [DIST / "config.json", eng, prod] + ([evp] if evp.exists() else [])
+    v2 = build_v2()
+    if v2:
+        paths.append(v2)
     now = stamp(paths)
 
     sp = DIST / "publish_stamp.json"

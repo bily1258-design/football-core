@@ -201,8 +201,31 @@ def attach_ah(facts: list, rows: list) -> dict:
                     "src": f"odds500_{book}"}
         f["asian_source"] = "cur"
         filled += 1
+    # 竞彩让球盘（markets.jz）：同一批对齐行上的 data-rangqiu（原生「主让为负」→ 取负翻转）
+    # 只有当日/在售场次拿得到 → jz 频道覆盖率靠日更累积，不进历史回填
+    jz_filled = jz_conflict = 0
+    for f in facts:
+        fid = str(f.get("fid") or "")
+        code = str((f.get("ids") or {}).get("jingcai_no") or "")
+        r = by_fid.get(fid) or (by_code.get((str(f.get("date") or ""), code)) if code else None)
+        if not r:
+            continue
+        raw = (r.get("hcp") or "").strip()
+        try:
+            hc = -float(raw)
+        except (TypeError, ValueError):
+            continue
+        mk = f.setdefault("markets", {})
+        cur = mk.get("jz")
+        if cur and cur.get("handicap") is not None:
+            if abs(cur["handicap"] - hc) > 1e-9:
+                jz_conflict += 1
+            continue
+        mk["jz"] = {"handicap": hc, "handicap_raw": raw, "src": "500_jczq_rangqiu"}
+        jz_filled += 1
     return {"rows": len(rows), "facts": len(facts), "matched": hit, "missed": miss,
-            "filled": filled, "conflict": conflict, "by_code": by_code_hit}
+            "filled": filled, "conflict": conflict, "by_code": by_code_hit,
+            "jz_filled": jz_filled, "jz_conflict": jz_conflict}
 
 
 if __name__ == "__main__":
