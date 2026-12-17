@@ -38,7 +38,36 @@ def _net_facts(date, workers=6):
     return facts, st
 
 
-def build(since=None, until=None, force=False, write_db=True, source="legacy"):
+def _enrich_live(facts):
+    """给「在售窗口」的存量 facts 增补真联网市场：markets.hk(HKJC 主客和) + markets.jz(500 竞彩让球)。
+
+    只增不覆写（attach 函数自带 只补缺 + conflict 计数）；只碰 date >= 今天-2 的场次，
+    历史 facts 一个字节都不动。非确定性：只用于「一次性补齐」，不参与 legacy 可重放口径。
+    """
+    from datetime import date as _d, timedelta as _td
+    from ingest.sources import hkjc, odds500
+
+    st = {"floor_date": (_d.today() - _td(days=2)).isoformat()}
+    rec = [f for f in facts if (f.get("date") or "") >= st["floor_date"]]
+    st["rec"] = len(rec)
+    if not rec:
+        return st
+    try:
+        got, errs = hkjc.fetch_many([f.get("fid") for f in rec], workers=6)
+        st["hk"] = dict(hkjc.attach_hkjc(rec, got or []), fetch_err=len(errs or []),
+                        fetched=len(got or []))
+    except Exception as e:
+        st["hk_err"] = f"{type(e).__name__}: {e}"
+    try:
+        for d in sorted({f.get("date") for f in rec if f.get("date")}):
+            sub = [f for f in rec if f.get("date") == d]
+            st.setdefault("jz", {})[d] = odds500.attach_ah(sub, odds500.fetch(d))
+    except Exception as e:
+        st["jz_err"] = f"{type(e).__name__}: {e}"
+    return st
+
+
+def build(since=None, until=None, force=False, write_db=True, source="legacy", enrich=False):
     net_stats = []
     if source == "net":
         from datetime import date as _d, timedelta
@@ -69,6 +98,7 @@ def build(since=None, until=None, force=False, write_db=True, source="legacy"):
     if until:
         facts = [f for f in facts if (f.get("date") or "") <= until]
     kept, dropped = dedup.dedup_same_match(facts)
+    en_st = _enrich_live(kept) if (enrich and source == "legacy") else None
 
     by_date = OrderedDict()
     for f in kept:
@@ -76,7 +106,7 @@ def build(since=None, until=None, force=False, write_db=True, source="legacy"):
     snaps = [writer.write_snapshot(d, rows, watermark=wm, force=force) for d, rows in by_date.items()]
 
     report = {"total_in_source": n_all, "in_window": len(facts), "after_dedup": len(kept),
-              "source": source, "net": net_stats or None,
+              "source": source, "net": net_stats or None, "enrich": en_st,
               "dropped_dups": len(dropped), "dates": len(by_date),
               "watermark": wm,
               "snapshots": {"written": sum(1 for s in snaps if s["status"] == "written"),
@@ -103,8 +133,10 @@ def main(argv=None):
     ap.add_argument("--no-db", action="store_true")
     ap.add_argument("--source", choices=("legacy", "net"), default="legacy",
                     help="legacy=旧仓 JSON 存量(历史)；net=真联网当日窗口(日更)")
+    ap.add_argument("--enrich", action="store_true",
+                    help="给在售窗口(>=今天-2)的存量 facts 增补 markets.hk/markets.jz（真联网，一次性补齐用）")
     a = ap.parse_args(argv)
-    r = build(a.since, a.until, a.force, write_db=not a.no_db, source=a.source)
+    r = build(a.since, a.until, a.force, write_db=not a.no_db, source=a.source, enrich=a.enrich)
     print(json.dumps({k: v for k, v in r.items() if k != "snapshots"}, ensure_ascii=False))
     print(json.dumps(r["snapshots"], ensure_ascii=False))
     return 0

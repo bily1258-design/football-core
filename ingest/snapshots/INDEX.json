@@ -464,45 +464,45 @@
   },
   "2026-12-14": {
    "file": "matches_20261214.json",
-   "sha256": "07a4018a6798722f3e8f6a6e6d9224979a38ad82484e10d4c92f5b8075aa8a45",
+   "sha256": "bb258af1908cfc7893670ef2a6d7e91e80e119cbc7f2c0d0c32b244cf0ef8328",
    "n": 41,
    "watermark": {
-    "results_generated_at": "2026-12-16 16:15:18",
-    "latest_match_time": "2026-12-17 07:30",
-    "total_matches": 10749
+    "results_generated_at": "2026-12-17 17:29:08",
+    "latest_match_time": "2026-12-18 04:45",
+    "total_matches": 10780
    },
    "written_at": "2026-12-17 01:03:36"
   },
   "2026-12-15": {
    "file": "matches_20261215.json",
-   "sha256": "2f9becb535cb399ecb0dc85192747967cf53b6b117b6ad512cf424b11984bc12",
+   "sha256": "84cbef7614e248663df778e3a0a554c2fc4668064c06670e7e8c1be784744921",
    "n": 25,
    "watermark": {
-    "results_generated_at": "2026-12-16 16:15:18",
-    "latest_match_time": "2026-12-17 07:30",
-    "total_matches": 10749
+    "results_generated_at": "2026-12-17 17:29:08",
+    "latest_match_time": "2026-12-18 04:45",
+    "total_matches": 10780
    },
    "written_at": "2026-12-17 01:03:36"
   },
   "2026-12-16": {
    "file": "matches_20261216.json",
-   "sha256": "f308b2b8255cbfd23a15bee3d17bd9ee9c59b1bd3772df0d7f5ad7dddd99713d",
+   "sha256": "905014c74a111b0cb9a0bb7620d6514c74843dc96bada3bd6fb3e34066544ef4",
    "n": 25,
    "watermark": {
-    "results_generated_at": "2026-12-16 16:15:18",
-    "latest_match_time": "2026-12-17 07:30",
-    "total_matches": 10749
+    "results_generated_at": "2026-12-17 17:29:08",
+    "latest_match_time": "2026-12-18 04:45",
+    "total_matches": 10780
    },
    "written_at": "2026-12-17 01:03:36"
   },
   "2026-12-17": {
    "file": "matches_20261217.json",
-   "sha256": "15dd50a0afec37a271a4add2de683620e32cf4d4330838b92907ebc1a264dec7",
-   "n": 28,
+   "sha256": "76d3fe0fa3a34f64dd4b49f5227ac3fff5204ccdf5d8c9023f180ee593534b64",
+   "n": 31,
    "watermark": {
-    "results_generated_at": "2026-12-16 16:15:18",
-    "latest_match_time": "2026-12-17 07:30",
-    "total_matches": 10749
+    "results_generated_at": "2026-12-17 17:29:08",
+    "latest_match_time": "2026-12-18 04:45",
+    "total_matches": 10780
    },
    "written_at": "2026-12-17 01:03:36"
   },
@@ -1696,12 +1696,12 @@
   },
   "2026-12-18": {
    "file": "matches_20261218.json",
-   "sha256": "1273cb51021f3881d570f60e74da9dd9626670ecd30aee6827c2f4526f67796c",
+   "sha256": "a6b021bacc0ff2e95ccd855b45a77ca8c1c99d25bfdb76fdf08136cd3fcc54bc",
    "n": 28,
    "watermark": {
-    "results_generated_at": "2026-12-17 12:24:36",
+    "results_generated_at": "2026-12-17 17:29:08",
     "latest_match_time": "2026-12-18 04:45",
-    "total_matches": 10779
+    "total_matches": 10780
    },
    "written_at": "2026-12-17 13:00:31"
   }
@@ -2706,6 +2706,51 @@
    "date": "2026-12-17",
    "sha256": "38bdcd6ddad5923e5c6c69fe8a477c69cffc14ef67185b8310197336a106d5da",
    "at": "2026-12-17 01:03:36"
+  },
+  {
+   "date": "2026-12-14",
+   "sha256": "c84705a3bfba75b13a13aef1ab2b060b3f6b1b1fec161753c854d4cda6a7bfce",
+   "at": "2026-12-17 20:18:45"
+  },
+  {
+   "date": "2026-12-15",
+   "sha256": "d33b0999ba494396719a14c952c951e6842f2360c1a332f5e1a41fc33661062c",
+   "at": "2026-12-17 20:18:54"
+  },
+  {
+   "date": "2026-12-16",
+   "sha256": "d84d33cf5dd309281c7e31252c3979334222a5e36f4dd36f9627f8bf7e633d7b",
+   "at": "2026-12-17 20:18:54"
+  },
+  {
+   "date": "2026-12-17",
+   "sha256": "8505604a736bb13d3a368bd407b007db7f00b52ad82cbf507287f08ed80e59e6",
+   "at": "2026-12-17 20:18:54"
+  },
+  {
+   "date": "2026-12-18",
+   "sha256": "f1cf407d5bd2c9223f4d97b9977dcd84cfcbe3af92bf1361eb48b2a24d2ce132",
+   "at": "2026-12-17 20:18:54"
+  },
+  {
+   "date": "2026-12-15",
+   "sha256": "15c268b8524acdb625a82d7540efc934d0c9b7d4b759bc0fb24dfc6593a1ac59",
+   "at": "2026-12-17 20:22:49"
+  },
+  {
+   "date": "2026-12-16",
+   "sha256": "3efc1aeef1fdd507cf65af4e71b9f62c89957b2804728da5e4329242fa8b13b8",
+   "at": "2026-12-17 20:22:49"
+  },
+  {
+   "date": "2026-12-17",
+   "sha256": "f2466f4625ad0575c6529270d5875ddd7be1fb0d2c310ff8b6f32868ec996eef",
+   "at": "2026-12-17 20:22:49"
+  },
+  {
+   "date": "2026-12-18",
+   "sha256": "bc544c74023d8373ae1c7cc561fabd6197de5cdc1371fc9a8accb56edf7df2ca",
+   "at": "2026-12-17 20:22:49"
   }
  ]
 }

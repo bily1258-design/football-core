@@ -58,6 +58,8 @@ ingest ──▶ compute ──▶ publish
 
 ```bash
 python3 run_pipeline.py --since 2026-12-10 --until 2026-12-17            # 全链
+python3 run_pipeline.py --since 2026-12-10 --until 2026-12-17 --source net   # 日更：ingest 走真联网
+python3 -m ingest.build_snapshot --since 2026-12-14 --until 2026-12-18 --enrich --force  # 一次性补齐 markets.hk/jz（非确定性，仅补在售窗口）
 python3 run_pipeline.py --since 2026-12-10 --until 2026-12-17 --resume   # 从水位续跑
 python3 run_pipeline.py ... --verify                                     # publish 复算 sha
 python3 run_pipeline.py ... --from compute                               # 指定起始阶段
@@ -264,6 +266,6 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 1. LGBM v11（0.4995 / 120 场 / 深度 5 / lr 0.05）未迁入 JS 引擎（当前引擎是纯数学核，`engine_version` 为引擎文件哈希）。
 2. 冻结基线是 10,744 场（旧仓 4377 场 / 5278 前向样本子集未另冻，门槛 3 已用 10,687 配对样本替代闭环）。
 3. CLV 采集已自动化（Hermes cron `a7ce3b3f6d86` 每 20 分钟 `7,27,47`）：`clv_snapshot --live` 用 titan007 1x2d 全公司均值抓**未开赛**场次的即时欧赔 → append-only 快照；`clv_close` 改为逐场配对（出单价 = 最贴近 `predictions.generated_at` 的快照，收盘价 = 开赛前最后一份）。已跑通 n=77（`mean_clv 0.0`，出单瞬间与快照同刻，真 CLV 要等水位动）。配套 cron `b3513658ca58`（每日 13:20/17:20）跑 `run_pipeline.py` 影子出单——事实快照不刷新就没有当期场次可采。
-4. 源层：titan007 欧赔 + odds500 亚盘 + HKJC + 北单 + livedetail + **zqdc**（`bfdata_ut.js` 取赛程/北单期号/竞彩编号/比分，`f[12]` 月份 0 基两种编码都吃；`date` 记窗口日不是开球日；比分只在 `-1` 完场或 `3` 且开球+150min 后写；竞彩号只标注不加场；选集与旧仓同一规则 = 北单 ∪ 24h 窗口、窗口空退全部北单。实测 12-17 共 18 场，与旧仓 results.json 同日重叠 18/18、字段差异 0，赔率相对差中位 0.54%（两次采样时间差））。**form 不再外取**：`ingest/align/form.py` 由本仓已完赛事实内算（近 5 场、严格早于该场日；与旧仓口径逐字一致），实测 home_gd 26/28、away_gd 22/28 与旧值完全一致，其余偏差均值 0.01/0.10（旧仓 DB 时间线覆盖略异），换算 λ 约 0.02（`form_lh_weight 0.22`）。`build_snapshot --source net` 走「zqdc → odds500 亚盘 → beidan500 北单 → form」日更链，实测 12-17：18 facts / ah 补 8 冲突 0 / bd 补 18 冲突 0 / 1x2 18 / form 18。`--source legacy` 只留存量历史。**nowscore 标 deprecated + 复活条件**（见 `titan007.SOURCES`）。**事实层幂等修复**：`writer` 的内容 sha 剔除 `created_at`（时间戳不是内容），同输入重跑才落 `unchanged`，此前永远算「变更 → refused_immutable」，续跑等价的地基失效。
+4. 源层：titan007 欧赔 + odds500 亚盘 + HKJC + 北单 + livedetail + **zqdc**（`bfdata_ut.js` 取赛程/北单期号/竞彩编号/比分，`f[12]` 月份 0 基两种编码都吃；`date` 记窗口日不是开球日；比分只在 `-1` 完场或 `3` 且开球+150min 后写；竞彩号只标注不加场；选集与旧仓同一规则 = 北单 ∪ 24h 窗口、窗口空退全部北单**但只在窗口日 == 页面当日(±1) 时允许回退**（bfdata 是滚动当日页，对历史日回退会把当日在售 18 场错标成历史日期 → 已实测 12-14/12-15/12-19 由 18 行变 0 行）。实测 12-17 共 18 场，与旧仓 results.json 同日重叠 18/18、字段差异 0，赔率相对差中位 0.54%（两次采样时间差））。**form 不再外取**：`ingest/align/form.py` 由本仓已完赛事实内算（近 5 场、严格早于该场日；与旧仓口径逐字一致），实测 home_gd 26/28、away_gd 22/28 与旧值完全一致，其余偏差均值 0.01/0.10（旧仓 DB 时间线覆盖略异），换算 λ 约 0.02（`form_lh_weight 0.22`）。`build_snapshot --source net` 走「zqdc → odds500 亚盘 → beidan500 北单 → form」日更链，实测 12-17：18 facts / ah 补 8 冲突 0 / bd 补 18 冲突 0 / 1x2 18 / form 18。`--source legacy` 只留存量历史。**nowscore 标 deprecated + 复活条件**（见 `titan007.SOURCES`）。**事实层幂等修复**：`writer` 的内容 sha 剔除 `created_at`（时间戳不是内容），同输入重跑才落 `unchanged`，此前永远算「变更 → refused_immutable」，续跑等价的地基失效。
 5. 旧仓未改：`kh=0.75+0.5q` 4 处、`ai_analysis.py:2062` `as_completed` 无超时、`titan007_utils.fetch_url` 20s 不覆盖 DNS。
 6. ~~全窗 compute 慢~~ 已解决：poisson 热路径向量化后全窗 10,744 场 predict 26.6s。

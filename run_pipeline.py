@@ -31,10 +31,10 @@ def _log(msg, **kw):
     print(json.dumps({"t": time.strftime("%H:%M:%S"), "msg": msg, **kw}, ensure_ascii=False))
 
 
-def stage_ingest(m, since, until):
+def stage_ingest(m, since, until, source="legacy"):
     from ingest import build_snapshot
 
-    r = build_snapshot.build(since, until)
+    r = build_snapshot.build(since, until, source=source)
     prods = [ROOT / "ingest" / "football.db", ROOT / "ingest" / "snapshots" / "INDEX.json",
              ROOT / "dist" / "ingest_report.json"]
     if r["snapshots"]["refused"]:
@@ -183,6 +183,8 @@ def main(argv=None):
     ap.add_argument("--verify", action="store_true", help="publish 阶段复算 sha 校验幂等")
     ap.add_argument("--from", dest="start", default="ingest",
                     choices=["ingest", "compute", "publish", "evaluate"])
+    ap.add_argument("--source", default="legacy", choices=["legacy", "net"],
+                    help="ingest 取数源：legacy=旧仓存量(历史窗口/可重放)；net=真联网当日窗口(日更)")
     a = ap.parse_args(argv)
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     lockfp = open(LOCK, "w")
@@ -207,7 +209,7 @@ def main(argv=None):
         MF.stage_start(m, st)
         try:
             if st == "ingest":
-                stage_ingest(m, a.since, a.until)
+                stage_ingest(m, a.since, a.until, source=a.source)
             elif st == "compute":
                 stage_compute(m, a.since, a.until, chans)
             elif st == "publish":

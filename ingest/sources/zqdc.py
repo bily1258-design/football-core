@@ -241,7 +241,11 @@ def select_rows(all_matches, date_str):
     nxt = (datetime.strptime(date_str, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
     window = {date_str.replace("-", ""), nxt.replace("-", "")}
     hit = [m for m in bd if _window_hit(m["fields"], window)]
-    rows_in = hit or bd
+    # 「窗口空则退全部北单」只在窗口日 == 页面当日(±1) 时允许：bfdata 是滚动当日页，
+    # 对历史日放行回退会把当日在售场次错标成历史日期（写坏不可变快照）。
+    today = datetime.now().strftime("%Y-%m-%d")
+    near = abs((datetime.strptime(date_str, "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days) <= 1
+    rows_in = hit or (bd if near else [])
     rows = []
     for m in rows_in:
         f = m["fields"]
@@ -272,6 +276,11 @@ def attach_odds(rows, workers=6, delay=0.0):
     matched = 0
     for r in rows:
         x = by_fid.get(str(r["fid"]))
+        hk = (x or {}).get("hk") or None
+        if hk and all(v and v > 1.0 for v in (hk.get("odds") or [])):
+            hop = [float(v) for v in (hk.get("open") or []) if v and v > 1.0]
+            r["hk"] = {"odds": [float(v) for v in hk["odds"]],
+                       "open": hop if len(hop) == 3 else None}
         pin = (x or {}).get("pin") or None
         if not pin:
             continue

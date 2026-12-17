@@ -63,6 +63,14 @@ def normalize_results(doc, bd_by_key=None, jz_by_sid=None):
         ah, asrc = asian_of(m)
         if ah:
             markets["ah"] = ah
+        hk = m.get("hk") or {}
+        hko = [_f(v) for v in (hk.get("odds") or [])]
+        if len(hko) == 3 and all(v > 1.0 for v in hko):
+            mk = {"odds": hko, "src": "titan007_hkjc"}
+            hop = [_f(v) for v in (hk.get("open") or [])]
+            if len(hop) == 3 and all(v > 1.0 for v in hop):
+                mk["open"] = hop
+            markets["hk"] = mk
         fid = str(m.get("fid") or "")
         if bd_by_key:
             h = bd_by_key.get(fid) or bd_by_key.get((m.get("date"), fid))
