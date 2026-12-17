@@ -46,8 +46,8 @@ def fetch_odds_1x2(sid) -> dict:
 
 SOURCES = {
     "titan007_odds": "ok: fetch_odds_1x2",
-    "hkjc": "legacy_bridge (scripts/fetch_hkjc_all.py)",
-    "odds500": "legacy_bridge (scripts/fetch_500_bjdc.py / fetch_500_ah.py)",
+    "hkjc": "ok: ingest.sources.hkjc (titan007 1x2d cid=432，含开盘+当前)",
+    "odds500": "ok: ingest.sources.odds500 (500 亚盘，按 date+竞彩编号对齐)",
     "beidan": "legacy_bridge (scripts/fetch_500_bjdc.py --write)",
     "nowscore": "未接（旧系统无对应抓取脚本）",
     "injury_lineup": "legacy_bridge (scripts/fetch_lineups.py)",
