@@ -25,6 +25,19 @@ sys.path.insert(0, str(ROOT))
 DB = ROOT / "ingest" / "football.db"
 PRED = ROOT / "dist" / "predictions.json"
 OUT = ROOT / "evaluate" / "ledger" / "ledger.json"
+MANIFEST = ROOT / "manifest.json"
+
+
+def _manifest() -> dict:
+    """manifest 只读引用：predictions.json 不带水位戳时从这里兜底，保证台账可追溯。"""
+    try:
+        return json.loads(MANIFEST.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _ingest_watermark():
+    return (_manifest().get("watermarks") or {}).get("ingest")
 
 
 def parse_score(s: str):
@@ -94,8 +107,10 @@ def main() -> int:
             b[res] += 1
             detail_n += 1
 
-    out = {"run_id": pred.get("run_id"), "window": [a.since, a.until],
-           "watermark": pred.get("watermark"), "versions": pred.get("versions"),
+    out = {"run_id": pred.get("run_id") or _manifest().get("run_id"),
+           "window": [a.since, a.until],
+           "watermark": pred.get("watermark") or _ingest_watermark(),
+           "versions": pred.get("versions") or _manifest().get("versions"),
            "settled": detail_n,
            "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
            "by_channel_star": {}}

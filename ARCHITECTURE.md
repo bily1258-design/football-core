@@ -26,7 +26,7 @@ football-core/
 │   ├── engine/             ✅ src/{config,dewater,poisson,lambda,stars,predict}.mjs + build.mjs → dist/engine.final.js（19,744B，纯 JS 数学核，不含 LGBM）
 │   └── predict/            ✅ dewater → lambda_solver(Newton) → poisson → stars → channels → parlay → pipeline
 ├── config/                 ✅ lambda.yaml(v2.0.0) / rules.yaml(v3.40.0) / channels.yaml(v1.0.1)（带 version + sha256）
-├── publish/                ✅ gen_real.py(--check) / run_tests.mjs / test_{engine_parity,math,config}.mjs / gen_baseline.py / baseline/frozen.json
+├── publish/                ✅ gen_real.py(--check) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,publish,evaluate}.mjs（8 文件 1356 项）/ gen_baseline.py / baseline/frozen.json
 ├── evaluate/
 │   ├── backtest/           ✅ calibration / fit_temperature / calibrate_thresholds
 │   ├── ledger/ clv_close/ clv_snapshot/   ✅ ledger.py / clv_close.py / clv_snapshot.py
@@ -195,7 +195,7 @@ hg 温度 T=4.0 时 logloss ≈ 0.6931（≈硬币）→ `channels.yaml` 标 `ed
 | # | 门槛 | 现状 |
 |---|---|---|
 | 1 | 同 manifest 重跑 → 逐字节一致 | ✅ `--verify` 比对 predictions.json sha |
-| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 1250/1250（engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3） |
+| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 8 文件 1356/1356（含 engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3；publish/evaluate 出口与只读守卫） |
 | 3 | 5278 场前向 Brier/LogLoss/ECE 不退化 | ⚠ 已算 logloss/ECE，未与旧基线对照 |
 | 4 | 分档单调性 ★1→★5 严格递增 | ✅ hk/tg 已验证；hg 无 edge 已剔除 |
 | 5 | 样本外 CLV>0 占比不显著低于旧系统 | ⚠ clv_snapshot 已落 1 份，clv_close 如实报 insufficient_history（需≥2 份，即等下一个水位） |
@@ -244,7 +244,7 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 
 1. LGBM v11（0.4995 / 120 场 / 深度 5 / lr 0.05）未迁入 JS 引擎（当前引擎是纯数学核，`engine_version` 为引擎文件哈希）。
 2. 冻结基线是 10,744 场（旧仓 4377 场 / 5278 前向样本子集未另冻，门槛 3 已用 10,687 配对样本替代闭环）。
-3. CLV 需 ≥2 份快照才有值（当前 1 份，等下一个水位）。
+3. CLV 已有 5 份快照（`mean_clv 0.0 / share_positive 0.0 / n 437`）——快照间隔内出单场次已收盘，水位不再动；需在「出单到开赛之间」再采两份才有真 CLV，门槛 5 仍待。
 4. 源层：titan007 欧赔 + odds500 亚盘 + HKJC 已真联网（500 亚盘 1,123 行 / 420 场按 `(date, 竞彩编号)` 对齐 / 补 311 缺 AH / 与旧仓 titan 盘口一致 70.6%；HKJC 走 `ingest/sources/hkjc.py`，titan007 1x2d 按 cid=432 取马会开盘+当前赔率，实抓 148 场命中 121 场（81.8%），overround 1.102–1.147，MatchTime UTC→+08 与 facts 逐场一致 118/120）；北单走 `ingest/sources/beidan500.py`（500 `bjdc` 让球胜平负 3way 指数 + `bjdcsf` 胜负过关 2way 水位，开盘=3way/即时=2way，让球数停售后仍留页可补盘口；按期号+场次编号对齐，近 8 日 295 场盘口与旧仓 292/292 一致、补 3 缺、0 冲突；胜负过关页混篮球按 `matchtype="足球"` 剔除）；nowscore/伤停 仍走 `legacy_bridge`。
 5. 旧仓未改：`kh=0.75+0.5q` 4 处、`ai_analysis.py:2062` `as_completed` 无超时、`titan007_utils.fetch_url` 20s 不覆盖 DNS。
 6. ~~全窗 compute 慢~~ 已解决：poisson 热路径向量化后全窗 10,744 场 predict 26.6s。
