@@ -48,7 +48,7 @@ SOURCES = {
     "titan007_odds": "ok: fetch_odds_1x2",
     "hkjc": "ok: ingest.sources.hkjc (titan007 1x2d cid=432，含开盘+当前)",
     "odds500": "ok: ingest.sources.odds500 (500 亚盘，按 date+竞彩编号对齐)",
-    "beidan": "legacy_bridge (scripts/fetch_500_bjdc.py --write)",
+    "beidan": "ok: ingest.sources.beidan500 (500 bjdc 让球胜平负+胜负过关，按期号+场次编号对齐)",
     "nowscore": "未接（旧系统无对应抓取脚本）",
     "injury_lineup": "legacy_bridge (scripts/fetch_lineups.py)",
     "xg": "legacy_bridge (scripts/fetch_daily_xg.py)",
