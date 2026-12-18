@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<script>/* 首屏小包提前并行拉：不等 v2.js 下载完就开始，少一个 RTT */
+window.__V2BOOT=fetch('data/v2_boot.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null});</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<!-- 主题引导：必须在首屏绘制前跑。LS 里存的是 JSON（见 v2.js 的 LS.set），所以这里要 JSON.parse。
+     放到 v2.js 里跑会晚一帧，选过亮色的用户会先看到暗色再闪白。 -->
+<script>try{var _g=function(k){var v=localStorage.getItem(k);return v==null?null:JSON.parse(v)};
+var _t=_g('v2_theme');if(_t)document.documentElement.dataset.theme=_t;
+var _d=_g('v2_dense');if(_d!=null)document.documentElement.dataset.dense=String(_d);}catch(e){}</script>
+<title>AI+ 足球看板</title>   <!-- 版本号由 v2.js 的 APP_VER 统一拼，别在这里再写一份 -->
+<link rel="stylesheet" href="v2.css?v=5160f7c4">
+</head>
+<body>
+
+<div class="app">
+  <!-- 桌面侧栏 -->
+  <aside class="rail" aria-label="频道导航">
+    <div class="brand">
+      <div class="brand-mark">A+</div>
+      <div><div class="brand-name">AI+ 足球看板</div><div class="brand-sub">RESPONSIVE EDITION</div></div>
+    </div>
+    <p class="rail-label">推演频道</p>
+    <nav class="rail-nav" id="railNav" aria-label="频道"></nav>
+    <div class="rail-foot">
+      <button class="rail-theme" id="railThemeBtn" aria-label="切换明暗主题">
+        <span class="ic">◐</span><span>切换主题</span><span class="hint">明 / 暗</span>
+      </button>
+      <div style="margin-top:14px">引擎 fingerprint</div>
+      <div class="fp" id="railVer">—</div>
+      <div style="margin-top:8px">各频道独立口径 · 无营销指标</div>
+    </div>
+  </aside>
+
+  <div class="stage">
+    <!-- 顶栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">A+</div>
+        <div><div class="brand-name">AI+ 足球看板</div><div class="brand-sub">真实数据 · 独立口径</div></div>
+      </div>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="themeBtn" aria-label="切换明暗主题" title="切换明暗主题">
+        <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+      </button>
+      <button class="icon-btn" id="addBtn" aria-label="导入 / 导出关注" title="导入 / 导出关注">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </header>
+
+    <div class="wrap">
+      <!-- 概览（可折叠） -->
+      <section class="overview" id="overview">
+        <div class="ov-head" id="ovHead" role="button" tabindex="0" aria-expanded="false">
+          <span class="ov-kicker">Overview</span>
+          <span class="ov-title">今日概览</span>
+          <span class="ov-mini" id="ovMini"></span>
+          <span class="ov-toggle" id="ovToggle">展开 <span class="arw">▾</span></span>
+        </div>
+        <div class="ov-body">
+          <p class="ov-lead" id="ovLead"></p>
+          <div class="tagrow" id="ovTags"></div>
+          <div class="honest"><span class="dot"></span><span>数据来自本机 results.json / v2.json · 无模拟胜率 · 覆盖概率为规则估计值，不是中奖率</span></div>
+          <div class="metrics" id="metrics"></div>
+          <div class="ov-chart" id="ovChart"></div>
+        </div>
+      </section>
+
+      <!-- 频道 tab（移动/平板） -->
+      <nav class="channels" id="channels" role="tablist" aria-label="频道"></nav>
+
+      <!-- 日期 -->
+      <div class="dates" id="dates" aria-label="选择日期"></div>
+      <div class="cal-pop" id="calPop" role="dialog" aria-modal="true" aria-label="选择日期" aria-hidden="true"></div>
+
+      <!-- 工具栏 -->
+      <div class="toolbar" id="toolbar">
+        <button class="switch" id="rankSw" aria-pressed="true"><span class="track"></span>显示排名</button>
+        <button class="switch" id="favSw" aria-pressed="false"><span class="track"></span>仅看关注</button>
+        <button class="switch" id="denseSw" aria-pressed="false"><span class="track"></span>紧凑</button>
+        <div class="grow"></div>
+        <div class="tools-right">
+          <span class="count-pill" id="countPill" aria-live="polite" aria-atomic="true"></span>
+          <div class="seg" id="seg" role="group" aria-label="排序">
+            <button data-sort="time" aria-pressed="true">按时间</button>
+            <button data-sort="star" aria-pressed="false">按信心</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 卡片网格：占位层写在 HTML 里，脚本 404/抛错时也有东西可显示（8s 兜底见页尾 watchdog） -->
+      <main class="grid" id="grid" role="tabpanel" tabindex="0" aria-label="场次列表">
+        <div class="empty" id="loadPH" role="status" aria-live="polite">
+          <div class="glyph">⏳</div><b>载入数据…</b>
+          <p>读取本机 results.json / v2.json，通常 1 秒内；数据未更新时再开会直接秒开。</p>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- 抽屉 -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="AI 推演详情" aria-hidden="true">
+  <div class="d-head"><b id="dTitle">AI 模型推演</b><button class="x" id="dClose" aria-label="关闭">×</button></div>
+  <div class="d-body" id="dBody"></div>
+</aside>
+
+<!-- 导入 / 导出 -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="导入导出" aria-hidden="true">
+  <div class="m-head"><b>关注与筛选</b><button class="x" id="mClose" aria-label="关闭">×</button></div>
+  <div class="m-body" id="mBody"></div>
+</div>
+
+<div class="ls-bar" id="lsBar" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="boot-err" id="bootErr" role="alert"></div>
+
+<script src="v2.js?v=47380fd7"></script>
+<script>
+/* 占位层兜底：v2.js 404 / 解析抛错 / 数据卡住时，别让「载入中」常驻。
+   8 秒后占位层仍在 → 换成明确失败态 + 重试按钮（成功时 v2.js 会把 #loadPH 一并替换掉）。 */
+(function () {
+  function failPH() {
+    var ph = document.getElementById('loadPH');
+    if (!ph || !document.body.contains(ph)) return;
+    ph.setAttribute('role', 'alert');
+    ph.setAttribute('aria-live', 'assertive');
+    ph.innerHTML = '<div class="glyph">⚠</div><b>数据没读出来</b>' +
+      '<p>v2.js 或数据文件没能加载/解析（常见原因：网络中断、data/v2_boot.json 缺失、文件版本不一致）。</p>' +
+      '<p><button type="button" onclick="location.reload()">重新加载</button> ' +
+      '<a href="data/v2.json" target="_blank" rel="noopener">查看数据文件</a></p>';
+  }
+  window.addEventListener('load', function () { setTimeout(failPH, 8000); });
+  setTimeout(failPH, 9000);   // load 事件本身没来（脚本阻塞）时的第二道
+})();
+</script>
+</body>
+</html>

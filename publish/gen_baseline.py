@@ -4,11 +4,17 @@
 改 method / 星级阈值 / 温度 之前必须先跑本脚本重冻基线，再由 run_tests.mjs 判定
 JS 引擎是否与 Python 引擎一致（不一致不许合）。
 
+窗口口径（唯一）：**事实层全量、比赛日截至昨日(D-1)** —— 不含在售日，
+否则当日在售场次的赔率还在动，基线每天漂移。
+默认自动从 football.db 推导（min(date) ~ min(max(date), 昨天)），
+显式传 --since/--until 可覆盖。
+
 用法：python3 publish/gen_baseline.py [--since 2026-07-12] [--until 2026-12-17]
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import sqlite3
@@ -64,11 +70,25 @@ def slim(fact, pred):
     return rec
 
 
+def default_window() -> tuple[str, str]:
+    """基线窗口口径：事实层全量 · 比赛日截至昨日(D-1)。"""
+    con = sqlite3.connect(str(DB))
+    mn, mx = con.execute("select min(date), max(date) from facts").fetchone()
+    con.close()
+    yday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    since = mn or yday
+    until = min(mx or yday, yday)
+    return since, until
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--since", default="2026-07-12")
-    ap.add_argument("--until", default="2026-12-17")
+    ap.add_argument("--since", default=None)
+    ap.add_argument("--until", default=None)
     a = ap.parse_args()
+    d_since, d_until = default_window()
+    a.since = a.since or d_since
+    a.until = a.until or d_until
 
     recs, digest = [], hashlib.sha256()
     n_ok = 0
@@ -84,6 +104,7 @@ def main() -> int:
         "window": [a.since, a.until],
         "n_facts": len(recs),
         "n_engine_ok": n_ok,
+        "scope": "事实层全量 · 比赛日截至 D-1（不含在售日）",
         "inputs_sha256": digest.hexdigest(),
         "config": {"versions": CFG["_meta"]["versions"], "hashes": CFG["_meta"]["hashes"]},
         "records": recs,
