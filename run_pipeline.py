@@ -31,7 +31,34 @@ def _log(msg, **kw):
     print(json.dumps({"t": time.strftime("%H:%M:%S"), "msg": msg, **kw}, ensure_ascii=False))
 
 
-def stage_ingest(m, since, until, source="legacy", enrich=False):
+def stage_livedetail(m, since, until, workers=4):
+    """派生层 livedetail（伤停/阵容 + xG 代理）：可重放、append-only，事实层一字节不动。
+    真联网 ⇒ 非确定性，逐日统计落 manifest.extra['livedetail'] 供审计；
+    已抓过的 fid 由 livedetail.run 按 append-only 跳过，重跑不重复请求。"""
+    from ingest.sources import livedetail as LD
+
+    tot = {"dates": 0, "todo": 0, "fetched": 0, "skipped": 0,
+           "has_lineup": 0, "has_xg": 0, "errors": 0}
+    for p in _snapshot_files(since, until):
+        d = p.stem.split("_", 1)[1]
+        iso = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+        pairs = LD.fids_from_db(date=iso)
+        if not pairs:
+            continue
+        tot["dates"] += 1
+        try:
+            st = LD.run([x[0] for x in pairs], iso, workers=workers, verbose=False)
+        except Exception as e:                      # 派生层失败不阻塞主链
+            MF.anomaly(m, "ingest", "livedetail_failed", {"date": iso,
+                       "error": f"{type(e).__name__}: {e}"})
+            continue
+        for k in ("todo", "fetched", "skipped", "has_lineup", "has_xg", "errors"):
+            tot[k] += st.get(k, 0)
+    _log("livedetail done", **tot)
+    return tot
+
+
+def stage_ingest(m, since, until, source="legacy", enrich=False, livedetail=False):
     from ingest import build_snapshot
 
     r = build_snapshot.build(since, until, source=source, enrich=enrich)
@@ -42,6 +69,8 @@ def stage_ingest(m, since, until, source="legacy", enrich=False):
                    {"dates": r["refused_dates"][:5], "n": r["snapshots"]["refused"]})
     extra = {"counts": {k: r[k] for k in ("in_window", "after_dedup", "dropped_dups", "dates")},
              "market_coverage": r.get("market_coverage", {})}
+    if livedetail:
+        extra["livedetail"] = stage_livedetail(m, since, until)
     MF.stage_done(m, "ingest", products=prods, watermark=r.get("watermark"), extra=extra)
     _log("ingest done", **extra["counts"])
     return r
@@ -185,6 +214,8 @@ def main(argv=None):
                     choices=["ingest", "compute", "publish", "evaluate"])
     ap.add_argument("--enrich", action="store_true",
                     help="对 >=今天-2 的场次做真联网补齐(竞彩池扩容/markets.hk/markets.jz)，仅覆写在售日快照")
+    ap.add_argument("--livedetail", action="store_true",
+                    help="ingest 后顺带抓派生层 livedetail(伤停/阵容+xG代理, append-only); --source net 默认开")
     ap.add_argument("--source", default="legacy", choices=["legacy", "net"],
                     help="ingest 取数源：legacy=旧仓存量(历史窗口/可重放)；net=真联网当日窗口(日更)")
     a = ap.parse_args(argv)
@@ -211,7 +242,8 @@ def main(argv=None):
         MF.stage_start(m, st)
         try:
             if st == "ingest":
-                stage_ingest(m, a.since, a.until, source=a.source, enrich=a.enrich)
+                stage_ingest(m, a.since, a.until, source=a.source, enrich=a.enrich,
+                             livedetail=a.livedetail or a.source == "net")
             elif st == "compute":
                 stage_compute(m, a.since, a.until, chans)
             elif st == "publish":

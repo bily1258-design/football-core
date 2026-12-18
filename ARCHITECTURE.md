@@ -253,10 +253,10 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 | # | 门槛 | 状态 | 证据 |
 |---|---|---|---|
 | 1 | 同 manifest 重跑逐字节一致 | ✅ | `gen_real.py --check`：4 产物逐字节一致 |
-| 2 | `125/125` + 冻结基线 diff 在阈值内 | ✅ | `publish/run_tests.mjs`：9 文件 1390/1390（engine_parity 1200 + math 28 + config 22 + sources 34 + hkjc 13 + beidan 20 + livedetail 34 + publish 19 + evaluate 20） |
+| 2 | `125/125` + 冻结基线 diff 在阈值内 | ✅ | `publish/run_tests.mjs`：**14 文件 1505/1505**（engine_parity + math + config + sources + hkjc + beidan + livedetail + publish + evaluate + zqdc + wc500 24 + jcpage 21 + thresholds + v2；0 失败） |
 | 3 | 5278 前向样本 Brier/LogLoss/ECE 不退化 | ✅ | `evaluate/shadow/lambda_compare.py`：10,687 场配对双跑，newton 对 legacy：Brier **−0.0256**、LogLoss **−0.0354**、ECE **−0.0164**（三项全优，`auto_apply: false`） |
 | 4 | ★1→★5 严格递增且 ECE 低于阈值 | ⚠️ | 全窗 hk 40.4/52.7/62.3/71.8/83.7 ✓；8 天实跑 tg 分档不单调（小样本，按用户口径不改规则） |
-| 5 | 样本外 CLV>0 占比不显著低于旧系统 | ⏳ | `clv_close` 快照不足 2 份 → 如实报 `insufficient_history` |
+| 5 | 样本外 CLV>0 占比不显著低于旧系统 | 🔄 | `clv_close` 已跑通 n=74 / `mean_clv 0.0014` / 正占比 37.8%（修复前恒 0 的根因是 `generated_at` 锚点）；样本仍小，未与旧系统对比 → 继续累积 |
 | 6 | 任意阶段中断续跑 ≡ 全链重跑（逐字节） | 🔄 | `publish/check_resume_equiv.py`（抹掉 compute/publish 标记+dist 产物后 `--resume` 比对） |
 | 7 | 只有一个 publish 出口 | ✅ | 全部产物由 `publish/gen_real.py` 写，其余脚本只读 |
 | 8 | 每条出单可追 `run_id/水位戳/config_version/engine_version/rule_version` | ✅ | `dist/product/cards.json` 每张卡带 `provenance` 五项；`engine_version = sha256(engine.final.js)[:12]` 写进 manifest |
@@ -272,3 +272,4 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 7. ~~全窗 compute 慢~~ 已解决：poisson 热路径向量化后全窗 10,744 场 predict 26.6s。
 8. **事实层日期口径固定为「比赛日」（`match_time[:10]`）**：销售日只作取数线索。四处都按比赛日过滤（`_net_facts` 当日拉取、沉淀 `carried/restored` 循环、`new_rows` 新行、`jcpage` 回补块）。不做这层过滤会把当晚在售场次错标到当日快照（实测 12-18 快照 29 行 `match_time` 不在 12-18，其中 22 行同时出现在 12-19 → 跨天双计）。
 9. **`jcpage`（竞彩销售页）**：`cp.titan007.com/buy/JingCai.aspx?typeID=101&oddstype=2`，46 行全量竞彩编号（`jingcai_no = 周X + 三位序号`，`sid == facts.fid` 精确对齐，**不做队名模糊匹配**）；页内 `spfItem` 直接带主胜/平局/客胜 SPF 欧赔（实测 42/46 覆盖、零额外请求），只有页内缺盘口的场次才回落 `titan007`。销售日分组 → `odds500.fetch_window(date, span=1)`；编号口径与官方「周五002」类不一致 → 对齐键走 `by_name`。历史日仍无竞彩编号（500 完场页不含），不可补。
+10. **livedetail 已入主链**（2026-12-18）：`run_pipeline.py` 新增 `stage_livedetail`，在 ingest 阶段末尾按窗口逐日调 `livedetail.run(fids_from_db(date))`，只写派生层 `ingest/derived/livedetail/<date>.json`（`.gitignore` 已含 `ingest/derived/`，不进事实层、不进 manifest 产物）；CLI `--livedetail`，`--source net` 默认开。真联网 ⇒ 非确定性，逐日统计落在 `manifest.extra['livedetail']`（`dates/todo/fetched/skipped/has_lineup/has_xg/errors`）供审计；单日失败只写 `anomalies[]` 不阻塞主链。实测 2026-12-19：36 场 1.6s、`has_xg 36`、`has_lineup 0`（未到公布首发时刻）、`errors 0`。**尚未接入 compute**：xG 代理目前只落库，喂进 λ 会改模型输出 → 按「先保持」不动，要动需用户拍板 + 4377/5278 双跑。
