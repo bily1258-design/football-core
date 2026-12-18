@@ -50,6 +50,10 @@ def parse_page(html) -> list:
         game = re.search(r'gamename="([^"]*)"', blk)
         poly = re.search(r'polygoal="([^"]*)"', blk)
         can = re.search(r'cansale="([^"]*)"', blk)
+        spf = {}
+        for key, title in (("odds_win", "主胜"), ("odds_draw", "平局"), ("odds_loss", "客胜")):
+            hit = re.search(r'title="%s"[^>]*>\s*<span[^>]*>\s*([0-9.]+)\s*</span>' % title, body)
+            spf[key] = float(hit.group(1)) if hit else None
         out.append({
             "fid": fid,
             "matchid": attrs,
@@ -64,18 +68,23 @@ def parse_page(html) -> list:
             "league": game.group(1) if game else "",
             "handicap": poly.group(1) if poly else "",
             "cansale": (can.group(1) == "true") if can else False,
+            "odds_win": spf.get("odds_win"),
+            "odds_draw": spf.get("odds_draw"),
+            "odds_loss": spf.get("odds_loss"),
         })
     out.sort(key=lambda r: (r["date"], r["day"], r["seq"]))
     return out
 
 
 def fetch(with_odds=False, workers=4) -> list:
-    """全量竞彩销售场次。with_odds=True 时补 titan 欧赔（缺省不抓：facts 的 1x2 另有源）。"""
+    """全量竞彩销售场次。with_odds=True 时补欧赔：先吃页内 SPF（每行 spfItem 里的
+    主胜/平局/客胜，零请求），只对页内没给盘口的场次再问 titan007。"""
     rows = parse_page(_get(PAGE))
     if with_odds:
         from . import titan007
         from concurrent.futures import ThreadPoolExecutor
 
+        need = [r for r in rows if not (r.get("odds_win") and r.get("odds_draw") and r.get("odds_loss"))]
         def one(r):
             try:
                 got = titan007.fetch_odds_1x2(r["fid"]).get("odds_1x2")
@@ -86,7 +95,7 @@ def fetch(with_odds=False, workers=4) -> list:
             return r
 
         with ThreadPoolExecutor(max_workers=max(1, min(4, workers))) as ex:
-            list(ex.map(one, rows))
+            list(ex.map(one, need))
     return rows
 
 
