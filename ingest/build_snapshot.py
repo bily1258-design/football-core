@@ -39,54 +39,81 @@ def _net_facts(date, workers=6):
     return facts, st
 
 
-def _net_facts_hist(date, workers=6):
-    """历史日真联网路径：完场页(overpage) 提供场次/比分/亚让盘。
+def _hist_docs(date, rows):
+    """历史日 500 行 → facts doc（纯映射，离线可测）；缺的字段一律 None，不造假。"""
+    out = []
+    for r in rows:
+        o = r.get("odds") or []
+        out.append({
+            "fid": r["fid"], "date": date, "match_time": r.get("match_time") or date,
+            "league": r["league"], "home_team": r["home"], "away_team": r["away"],
+            "score": r.get("score"),
+            "odds_win": o[0] if len(o) == 3 else None,
+            "odds_draw": o[1] if len(o) == 3 else None,
+            "odds_loss": o[2] if len(o) == 3 else None,
+        })
+    return out
 
-    为什么：bfdata 只覆盖今天±1，历史场次列表原本必须读旧仓 results.json（legacy_bridge）。
-    完场页按「比赛日」分组（Over_1213 页含 12-14 凌晨场次），必须取 date-1 与 date 两页
-    再按真实开赛日期过滤——单取 date 页只有 185 场、漏掉全部欧洲夜间场。
-    给不到的东西照实留空（不造假）：欧赔 1x2（titan 1x2d 对完赛场次返 n_rows=0；500 历史
-    页只有 6-8 场竞彩且队名写法不同，不做模糊匹配）、水位、竞彩编号、北单期号、HKJC。
+
+def _net_facts_hist(date, workers=4):
+    """历史日真联网路径：500 完场页(场次/比分/让球文本) + 500 ouzhi(平均初盘/即时欧赔)。
+
+    为什么不是 titan 完场页(overpage)：它只有亚让盘、**没有欧赔**（titan 1x2d 对完赛场次
+    返 n_rows=0），而历史回测的 EV 少不了欧赔；500 ouzhi 对已完赛场次仍给 44 家均值。
+    两源 fid 空间不同、队名写法差异大（归一化后 301 场只配上 57 场）→ 不做跨源对齐，
+    历史日统一用 500 fid 空间；overpage 降级为兜底（wc500 抓空/报错时启用）。
+    给不到的照实留空（不造假）：亚盘水位、竞彩编号、北单期号、HKJC。
     """
-    from ingest.sources import overpage
+    from ingest.sources import odds500, wc500
 
-    prev = (datetime.date.fromisoformat(date) - datetime.timedelta(days=1)).isoformat()
-    rows, seen = [], set()
-    for pg in (prev, date):
-        try:
-            got = overpage.fetch_over(pg)
-        except Exception:                          # 次日页偶发 404，单页失败不致命
-            got = []
-        for r in got:
-            if not (r.get("match_time") or "").startswith(date):
-                continue
-            if r["fid"] in seen:
-                continue
-            seen.add(r["fid"])
-            rows.append(r)
-    docs = [{
-        "fid": r["fid"], "date": date, "match_time": r["match_time"], "league": r["league"],
-        "home_team": r["home"], "away_team": r["away"], "score": r["score"],
-    } for r in rows]
+    rows = wc500.fetch_done(date)
+    src = "500_wanchang"
+    if not rows:                                   # 兜底：titan 完场页（无欧赔）
+        from ingest.sources import overpage
+        prev = (datetime.date.fromisoformat(date) - datetime.timedelta(days=1)).isoformat()
+        rows, src = [], "titan_over_page"
+        for pg in (prev, date):
+            try:
+                got = overpage.fetch_over(pg)
+            except Exception:
+                got = []
+            rows += [{"fid": r["fid"], "league": r["league"], "time": "",
+                      "home": r["home"], "away": r["away"], "score": r["score"],
+                      "hdp": "", "odds_open": None, "odds": None,
+                      "match_time": r["match_time"]}
+                     for r in got if (r.get("match_time") or "").startswith(date)]
+    else:
+        rows, ost = wc500.attach_odds(rows, workers=workers)
+        for r in rows:
+            r["match_time"] = (date + " " + r["time"]) if r.get("time") else date
+
+    docs = _hist_docs(date, rows)
     facts = normalize.normalize_results({"matches": docs}, bd_by_key={}, jz_by_sid={})
     by_fid = {r["fid"]: r for r in rows}
-    n_ah = 0
+    n_ah = n_o = 0
     for f in facts:
         r = by_fid.get(str(f.get("fid"))) or {}
-        hv = r.get("handicap_raw")
-        if hv in (None, ""):
-            continue
-        # 完场页符号 = 主让为正，与 facts.markets.ah.handicap 同向（不走 canon_handicap 翻号）
-        try:
-            f.setdefault("markets", {})["ah"] = {"handicap": float(hv), "handicap_raw": float(hv),
-                                                 "src": "titan_over_page"}
+        mk = f.setdefault("markets", {})
+        ah = r.get("ah")
+        if ah:                                     # 500 亚盘页平均值（16 家）：主水/盘口/客水
+            mk["ah"] = {"handicap": ah["handicap"], "handicap_raw": ah["handicap_raw"],
+                        "home_water": ah["home_water"], "away_water": ah["away_water"],
+                        "src": src}
             n_ah += 1
-        except (TypeError, ValueError):
-            continue
-    for f in facts:
-        f["src"] = "titan_over_page"
-    st = {"date": date, "pages": [prev, date], "rows": len(rows), "facts": len(facts),
-          "ah": n_ah, "score": sum(1 for r in rows if r.get("score"))}
+        v = odds500.handicap_line(r.get("hdp")) if r.get("hdp") else None
+        if v is not None and "ah" not in mk:
+            # 500 文本符号 = 主让为正；facts 口径也是主让为正，raw 保留「主让为负」原始号
+            mk["ah"] = {"handicap": v, "handicap_raw": -v, "src": src}
+            n_ah += 1
+        op = r.get("odds_open") or []
+        if len(op) == 3 and (mk.get("1x2") or {}).get("odds"):
+            mk["1x2"]["open"] = list(op)
+        od = (mk.get("1x2") or {}).get("odds") or []
+        if len(od) == 3 and all(x is not None for x in od):
+            n_o += 1
+        f["src"] = src
+    st = {"date": date, "src": src, "rows": len(rows), "facts": len(facts),
+          "odds_1x2": n_o, "ah": n_ah, "score": sum(1 for r in rows if r.get("score"))}
     return facts, st
 
 

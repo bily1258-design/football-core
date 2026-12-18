@@ -17,7 +17,7 @@
 ```
 football-core/
 ├── ingest/                 ✅ 多源 → 逐日快照 → 对齐 → 主库（10,744 场 / 158 天）
-│   ├── sources/            ✅ titan007 欧赔 + odds500 亚盘 + HKJC(hk) + 北单(bd) + livedetail(伤停/阵容+xG代理) + zqdc(赛程/期号/竞彩号/比分+平博欧赔) 真联网；deprecated: nowscore(从未实现) / legacy_bridge(只作存量历史)
+│   ├── sources/            ✅ titan007 欧赔 + odds500 亚盘 + HKJC(hk) + 北单(bd) + livedetail(伤停/阵容+xG代理) + zqdc(赛程/期号/竞彩号/比分+平博欧赔) + wc500(历史日: 500完场页/平均欧赔/亚盘众数) 真联网；overpage(titan完场页) 降级兜底；deprecated: nowscore(从未实现) / legacy_bridge(只作存量历史)
 │   ├── derived/livedetail/ 派生层（可重放）阵容+xG 快照，append-only，事实层不动
 │   ├── snapshots/          ✅ matches_YYYYMMDD.json（不可变，拒覆写）
 │   ├── align/              ✅ normalize(联赛中文/AH 合并/符号归正) + dedup(双键去重) + form(近5场 gd/pts 内算)
@@ -27,7 +27,7 @@ football-core/
 │   ├── engine/             ✅ src/{config,dewater,poisson,lambda,stars,predict}.mjs + build.mjs → dist/engine.final.js（19,744B，纯 JS 数学核，不含 LGBM）
 │   └── predict/            ✅ dewater → lambda_solver(Newton) → poisson → stars → channels → parlay → pipeline
 ├── config/                 ✅ lambda.yaml(v2.0.0) / rules.yaml(v3.40.0) / channels.yaml(v1.0.1)（带 version + sha256）
-├── publish/                ✅ gen_real.py(--check) / gen_v2.py(v2 同构导出) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,livedetail,publish,evaluate,zqdc,livedetail,thresholds,v2}.mjs（12 文件 1460 项）/ gen_baseline.py / baseline/frozen.json
+├── publish/                ✅ gen_real.py(--check) / gen_v2.py(v2 同构导出) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,livedetail,publish,evaluate,zqdc,livedetail,thresholds,v2,wc500}.mjs（13 文件 1484 项）/ gen_baseline.py / baseline/frozen.json
 ├── evaluate/
 │   ├── backtest/           ✅ calibration / fit_temperature / calibrate_thresholds
 │   ├── ledger/ clv_close/ clv_snapshot/   ✅ ledger.py / clv_close.py / clv_snapshot.py
@@ -65,7 +65,7 @@ python3 run_pipeline.py ... --verify                                     # publi
 python3 run_pipeline.py ... --from compute                               # 指定起始阶段
 python3 publish/gen_real.py --check                                      # publish 幂等校验（逐字节）
 python3 publish/gen_baseline.py && node publish/run_tests.mjs            # 重冻基线 + 跑测试
-node publish/run_tests.mjs                                               # 实跑结果：12 文件 / 1460-1460 通过
+node publish/run_tests.mjs                                               # 实跑结果：13 文件 / 1484-1484 通过
 python3 publish/gen_v2.py                                                # v2 同构导出 dist/product/v2.json（旧看板字段）
 ```
 
@@ -216,7 +216,7 @@ hg 温度 T=4.0 时 logloss ≈ 0.6931（≈硬币）→ `channels.yaml` 标 `ed
 | # | 门槛 | 现状 |
 |---|---|---|
 | 1 | 同 manifest 重跑 → 逐字节一致 | ✅ `--verify` 比对 predictions.json sha |
-| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 12 文件 1460/1460（含 engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3；publish/evaluate 出口与只读守卫；zqdc+form+快照幂等 28 项；v2 同构导出 24 项；阈值标定 18 项） |
+| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 13 文件 1484/1484（含 engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3；publish/evaluate 出口与只读守卫；zqdc+form+快照幂等 28 项；v2 同构导出 24 项；阈值标定 18 项） |
 | 3 | 5278 场前向 Brier/LogLoss/ECE 不退化 | ⚠ 已算 logloss/ECE，未与旧基线对照 |
 | 4 | 分档单调性 ★1→★5 严格递增 | ✅ hk/tg 已验证；hg 无 edge 已剔除 |
 | 5 | 样本外 CLV>0 占比不显著低于旧系统 | ⚠ clv_snapshot 已落 1 份，clv_close 如实报 insufficient_history（需≥2 份，即等下一个水位） |
@@ -267,5 +267,6 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 2. 冻结基线是 10,744 场（旧仓 4377 场 / 5278 前向样本子集未另冻，门槛 3 已用 10,687 配对样本替代闭环）。
 3. CLV 采集已自动化（Hermes cron `a7ce3b3f6d86` 每 20 分钟 `7,27,47`）：`clv_snapshot --live` 用 titan007 1x2d 全公司均值抓**未开赛**场次的即时欧赔 → append-only 快照；`clv_close` 改为逐场配对（出单价 = 最贴近 `predictions.generated_at` 的快照，收盘价 = 开赛前最后一份）。已跑通 n=77（`mean_clv 0.0`，出单瞬间与快照同刻，真 CLV 要等水位动）。配套 cron `b3513658ca58`（每日 13:20/17:20）跑 `run_pipeline.py` 影子出单——事实快照不刷新就没有当期场次可采。
 4. 源层：titan007 欧赔 + odds500 亚盘 + HKJC + 北单 + livedetail + **zqdc**（`bfdata_ut.js` 取赛程/北单期号/竞彩编号/比分，`f[12]` 月份 0 基两种编码都吃；`date` 记窗口日不是开球日；比分只在 `-1` 完场或 `3` 且开球+150min 后写；竞彩号只标注不加场；选集 = **北单 ∪ 竞彩池** ∪ 24h 窗口（竞彩池 = bfdata 带竞彩编号、不在北单池的场次，`source="jingcai"`、无北单号；不收则 jz 频道永远 0 覆盖 —— 实测 12-16/12-17 各 +8 场，`markets.jz` 从 0 → 8、v2 `jz` 覆盖 0 → 8）；原「北单 ∪ 24h 窗口」的窗口规则不变、窗口空退全部北单**但只在窗口日 == 页面当日(±1) 时允许回退**（bfdata 是滚动当日页，对历史日回退会把当日在售 18 场错标成历史日期 → 已实测 12-14/12-15/12-19 由 18 行变 0 行）。实测 12-17 共 18 场，与旧仓 results.json 同日重叠 18/18、字段差异 0，赔率相对差中位 0.54%（两次采样时间差））。**form 不再外取**：`ingest/align/form.py` 由本仓已完赛事实内算（近 5 场、严格早于该场日；与旧仓口径逐字一致），实测 home_gd 26/28、away_gd 22/28 与旧值完全一致，其余偏差均值 0.01/0.10（旧仓 DB 时间线覆盖略异），换算 λ 约 0.02（`form_lh_weight 0.22`）。`build_snapshot --enrich` 对 ≥今天-2 的存量 facts 做一次性真联网补齐：① 竞彩池扩容（`zqdc.fetch_day` 里带竞彩编号、facts 没有的场次按 fid 判重后补入）② `markets.hk` = HKJC 主客和 1x2（`zqdc` 的 `hk` 字段原本已抓到但被丢弃，现入 `normalize`，实测 94/110 场补齐、冲突 0、零新增请求）③ `markets.jz` 由 `odds500.attach_ah` 按竞彩编号对齐（实测 12-17 8/8 补齐）。**非确定性**：写入内容依赖运行时联网结果，统计落在 snapshot meta 的 `enrich` 键下（`pool_added` / `hk` / `jz` / `*_err`）以便审计；历史日期一个字节不动。`build_snapshot --source net` 走「zqdc → odds500 亚盘 → beidan500 北单 → form」日更链，实测 12-17：18 facts / ah 补 8 冲突 0 / bd 补 18 冲突 0 / 1x2 18 / form 18。`--source legacy` 只留存量历史。**nowscore 标 deprecated + 复活条件**（见 `titan007.SOURCES`）。**事实层幂等修复**：`writer` 的内容 sha 剔除 `created_at`（时间戳不是内容），同输入重跑才落 `unchanged`，此前永远算「变更 → refused_immutable」，续跑等价的地基失效。
-5. 旧仓未改：`kh=0.75+0.5q` 4 处、`ai_analysis.py:2062` `as_completed` 无超时、`titan007_utils.fetch_url` 20s 不覆盖 DNS。
-6. ~~全窗 compute 慢~~ 已解决：poisson 热路径向量化后全窗 10,744 场 predict 26.6s。
+5. 历史日真联网源（去 legacy 依赖）：`--source net` 对 `< 今天` 的日期走 `_net_facts_hist` → **500 完场页**（`live.500.com/wanchang.php?e=YYYY-MM-DD`，188 行/日，给 500 fid/联赛/开赛时间/主客/比分/让球文本）+ 每场 `odds.500.com/fenxi/ouzhi-{fid}.shtml` 的「平均初盘 c2 / 平均即时 j2」欧赔 + `yazhi-{fid}.shtml` 公司行**众数盘口**（页头平均值是加权值 0.977/0.795 这类非 0.25 网格，不能当盘口）+ 同盘口水位均值作 `markets.ah`。实测 12-14：188 行 → facts 188 / 欧赔 164 / 亚盘 159 / 比分 176，单日 807s（workers=4，500 并发高会返 HTTP 567 必须退避重试）。**不做跨源对齐**：titan 完场页(`overpage.py`)与 500 的 fid 空间不同、队名写法差异大（归一化后 301 场只配上 57 场、比分一致 17）→ 历史日统一用 500 fid 空间，`overpage` 降级为兜底（复活条件：500 改版/下线，或需要 titan fid 的亚让盘历史）；历史日无竞彩编号/北单期号/HKJC/欧赔缺失照实留空，不造假。同源 500 竞彩页 `?date=YYYY-MM-DD` 可取历史日竞彩（`data-matchnum`/`bet-tb-tr-end`）。
+6. 旧仓未改：`kh=0.75+0.5q` 4 处、`ai_analysis.py:2062` `as_completed` 无超时、`titan007_utils.fetch_url` 20s 不覆盖 DNS。
+7. ~~全窗 compute 慢~~ 已解决：poisson 热路径向量化后全窗 10,744 场 predict 26.6s。
