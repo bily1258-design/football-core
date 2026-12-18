@@ -26,6 +26,14 @@ def _net_facts(date, workers=6):
     from ingest.sources import beidan500, odds500, zqdc
     rows = zqdc.fetch_day(date, workers=workers)
     facts = normalize.normalize_results(zqdc.as_doc(rows), bd_by_key={}, jz_by_sid={})
+    # 口径=比赛日：zqdc 按「竞彩销售日」给 date（周五002 = 12-19 01:00 记在 12-18），
+    # 直接用会让同一场同时落在 12-18 与 12-19 两个快照（实测 12-18 有 29 场是 12-19 凌晨场，
+    # legacy 快照 39 场里也有 7 场是这种跨界重复）。改按 match_time 定 date，跨界不再重复计。
+    for f in facts:
+        mt = (f.get("match_time") or "")[:10]
+        if mt and mt != f.get("date"):
+            f["sale_date"] = f.get("date")
+            f["date"] = mt
     st = {"date": date, "rows": len(rows), "facts": len(facts)}
     try:
         st["ah"] = odds500.attach_ah(facts, odds500.fetch_window(date))
@@ -140,6 +148,9 @@ def _enrich_live(facts):
             have = {str(f.get("fid")) for f in rec if f.get("date") == d}
             new_rows = [r for r in net_rows
                         if str(r.get("fid")) not in have and r.get("date") == d
+                        # 口径=比赛日：bfdata 按竞彩销售日给 date（周五002 = 12-19 01:00 记在 12-18 页），
+                        # 不加这道闸会把同一天凌晨场重复塞进前一天（实测 22 场与 12-19 撞车）。
+                        and (r.get("match_time") or "")[:10] == d
                         and (r.get("jingcai_no") or "")]
             if not new_rows:
                 added[d] = 0
@@ -151,6 +162,45 @@ def _enrich_live(facts):
         st["pool_added"] = added
     except Exception as e:
         st["pool_err"] = f"{type(e).__name__}: {e}"
+    # 竞彩全量编号源（titan 竞彩销售页）：补 bfdata 只给「当日窗口 8 场」的缺口。
+    # 按 sid==fid 精确对齐（不模糊匹配）；只补缺失字段 + 只补 bfdata 完全没有的竞彩场次。
+    try:
+        from ingest.sources import jcpage
+        jcp = jcpage.fetch(with_odds=True, workers=4)
+        jrows = [r for r in jcpage.as_rows(jcp) if (r.get("date") or "") >= st["floor_date"]]
+        jz_by = {}
+        for r in jcp:
+            try:
+                if r.get("handicap"):
+                    jz_by[str(r["fid"])] = float(r["handicap"])
+            except (TypeError, ValueError):
+                continue
+        by_fid = {str(f.get("fid")): f for f in facts if (f.get("date") or "") >= st["floor_date"]}
+        jn_fill = 0
+        for r in jrows:
+            f = by_fid.get(str(r["fid"]))
+            if not f:
+                continue
+            ids = f.setdefault("ids", {})
+            if r.get("jingcai_no") and not ids.get("jingcai_no"):
+                ids["jingcai_no"] = r["jingcai_no"]
+                jn_fill += 1
+            h = jz_by.get(str(r["fid"]))
+            mk = f.setdefault("markets", {})
+            if h is not None and not mk.get("jz"):
+                mk["jz"] = {"handicap": normalize.canon_handicap(h), "handicap_raw": h}
+        lacks = [r for r in jrows if str(r["fid"]) not in by_fid
+                 and r.get("jingcai_no") and r.get("odds_win")]
+        nf = (normalize.normalize_results({"source": "jcpage", "matches": lacks},
+                                          bd_by_key={}, jz_by_sid=jz_by) if lacks else [])
+        for x in nf:
+            x["src"] = "jcpage"
+        facts.extend(nf)
+        rec.extend(nf)
+        st["jcpage"] = {"rows": len(jrows), "jn_fill": jn_fill, "added": len(nf),
+                        "jz": sum(1 for f in facts if "jz" in (f.get("markets") or {}))}
+    except Exception as e:
+        st["jcpage_err"] = f"{type(e).__name__}: {e}"
     st["rec_after_pool"] = len(rec)
     # 沉淀：把上一版在售日快照里已抓到的 markets 带过来。真联网数据不可重取（开赛后 500 让球盘/
     # HKJC 会撤下），而 legacy 重建每次都是从旧仓 JSON 重算 → 不带过来则「日更累积」等于每轮清零。
@@ -158,12 +208,15 @@ def _enrich_live(facts):
         import json as _json
         from ingest.snapshots import writer as _w
         carried = 0
-        for d in sorted({f.get("date") for f in rec if f.get("date")}):
+        restored = 0
+        dates = sorted({f.get("date") for f in rec if f.get("date")})
+        have = {str(f.get("fid")) for f in facts if (f.get("date") or "") >= st["floor_date"]}
+        for d in dates:
             p = _w.SNAP_DIR / f"matches_{d.replace('-', '')}.json"
             if not p.exists():
                 continue
-            prior = {str(r.get("fid")): (r.get("markets") or {})
-                     for r in (_json.loads(p.read_text(encoding="utf-8")).get("facts") or [])}
+            pj = (_json.loads(p.read_text(encoding="utf-8")).get("facts") or [])
+            prior = {str(r.get("fid")): (r.get("markets") or {}) for r in pj}
             for f in rec:
                 if f.get("date") != d:
                     continue
@@ -175,7 +228,22 @@ def _enrich_live(facts):
                     if k not in mk and isinstance(v, dict):
                         mk[k] = v
                         carried += 1
+            # 回补：已完场的早场会被 bfdata 实时流丢掉（开赛后不再挂单），上一版快照里却有 →
+            # 不带回来则 net 路径的「当日场次数 / 竞彩编号 / hk」随开赛时间单调衰减，legacy 不会。
+            for r in pj:
+                fid = str(r.get("fid"))
+                if fid in have or r.get("date") != d:
+                    continue
+                # 口径=比赛日：旧仓把「竞彩销售日的凌晨场」记在前一天的 date 上（周五002=12-19 01:00 记 12-18），
+                # 直接回补会让同一场同时落在两天（已实测 22 场重复）→ 只回补 match_time 与文件日一致的真当日场。
+                if (r.get("match_time") or "")[:10] != d:
+                    continue
+                facts.append(r)
+                rec.append(r)
+                have.add(fid)
+                restored += 1
         st["carried"] = carried
+        st["restored"] = restored
     except Exception as e:
         st["carry_err"] = f"{type(e).__name__}: {e}"
     try:
