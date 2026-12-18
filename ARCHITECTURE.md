@@ -258,7 +258,7 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 | 3 | 5278 前向样本 Brier/LogLoss/ECE 不退化 | ✅ | 两口径都过：①全量配对双跑（10,687 场）Brier −0.0256 / LogLoss −0.0354 / ECE −0.0164；②**前向样本**（`--forward 5278` → `lambda_compare_forward.json`，按 `facts.match_time` 排序取尾部，窗口 2026-10-04 13:00 ~ 2026-12-17 07:30，n=5223 用/55 跳）newton vs legacy：Brier **−0.02655**、LogLoss **−0.03642**、ECE **−0.02488**（三项全优，`auto_apply: false`） |
 | 4 | ★1→★5 严格递增且 ECE 低于阈值 | ⚠️ | 全窗 hk 40.4/52.7/62.3/71.8/83.7 ✓；8 天实跑 tg 分档不单调（小样本，按用户口径不改规则） |
 | 5 | 样本外 CLV>0 占比不显著低于旧系统 | 🔄 | `clv_close` 已跑通 n=74 / `mean_clv 0.0014` / 正占比 37.8%（修复前恒 0 的根因是 `generated_at` 锚点）；样本仍小，未与旧系统对比 → 继续累积 |
-| 6 | 任意阶段中断续跑 ≡ 全链重跑（逐字节） | 🔄 | `publish/check_resume_equiv.py`（抹掉 compute/publish 标记+dist 产物后 `--resume` 比对） |
+| 6 | 任意阶段中断续跑 ≡ 全链重跑（逐字节） | ✅ | `publish/check_resume_equiv.py --since 2026-12-15 --until 2026-12-19`：抹掉 compute/publish 标记 + dist 产物 → `--resume --verify` 续跑 → **6 个产物逐字节一致**（config/engine.final.js/engine_version/parlay/predictions/product/cards.json），与断前备份 `dist/` 比对全部 `same`；`rc=0`（续跑里 ingest 对 5 天存量快照报 `snapshot_refused_immutable` 属预期，事实层不变、产物不变） |
 | 7 | 只有一个 publish 出口 | ✅ | 全部产物由 `publish/gen_real.py` 写，其余脚本只读 |
 | 8 | 每条出单可追 `run_id/水位戳/config_version/engine_version/rule_version` | ✅ | `dist/product/cards.json` 每张卡带 `provenance` 五项；`engine_version = sha256(engine.final.js)[:12]` 写进 manifest |
 
