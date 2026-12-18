@@ -165,27 +165,97 @@ def fetch(date: str | None = None) -> list:
     return out
 
 
+def _team_key(x):
+    """队名规范形态（s2t(t2s(x))）；与 zqdc 写入口同一函数，保证幂等可比。"""
+    try:
+        from .zqdc import canon_team_name
+    except Exception:
+        return (x or "").strip()
+    return canon_team_name(x or "")
+
+
+def _name_idx(rows):
+    idx = {}
+    for r in rows:
+        h, a = _team_key(r.get("home")), _team_key(r.get("away"))
+        if h and a:
+            idx.setdefault((str(r.get("date") or ""), h, a), r)
+    return idx
+
+
+def _lookup_row(f, by_fid, by_code, by_name):
+    """三条对齐键：① fid ② (date, 竞彩编号) ③ (date±1, 规范队名主客精确)。
+
+    ③ 是必需的回退：500 竞彩页按「销售日」分组（12-18 页里有 12-19 凌晨场），
+    且 500 的编号串（周六001）与 titan/竞彩官方口径（周五002）会错位 →
+    未来日 fid/编号两条键全落空（实测 12-19 亚盘 matched 0）。
+    队名严格集合相等，不做模糊匹配/不做主客互换。
+    """
+    fid = str(f.get("fid") or "")
+    r = by_fid.get(fid)
+    if r:
+        return r, "fid"
+    code = str((f.get("ids") or {}).get("jingcai_no") or "")
+    d = str(f.get("date") or "")
+    if code:
+        r = by_code.get((d, code))
+        if r:
+            return r, "code"
+    r = by_name.get((d, _team_key(f.get("home")), _team_key(f.get("away"))))
+    if r:
+        return r, "name"
+    if d:
+        try:
+            import datetime as _dt
+            base = _dt.date.fromisoformat(d)
+            for k in (-1, 1):
+                r = by_name.get(((base + _dt.timedelta(days=k)).isoformat(),
+                                 _team_key(f.get("home")), _team_key(f.get("away"))))
+                if r:
+                    return r, "name"
+        except Exception:
+            pass
+    return None, ""
+
+
+def fetch_window(date, span=1) -> list:
+    """合并销售日相邻页的竞彩行。500 竞彩页按「销售日」分组（12-18 页里含 12-19 凌晨场），
+    只取 target 当天那页会让未来日/凌晨场全落空 → 窗口 ±span 天合并后交给 attach_ah 的 name 键对齐。
+    """
+    import datetime as _dt
+    try:
+        base = _dt.date.fromisoformat(str(date))
+    except Exception:
+        return fetch(date) or []
+    out, seen = [], set()
+    for k in range(-span, span + 1):
+        d = (base + _dt.timedelta(days=k)).isoformat()
+        for r in (fetch(d) or []):
+            key = f"{r.get('fid')}|{r.get('info_id') or ''}|{r.get('home')}|{r.get('time')}"
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(r)
+    return out
+
+
 def attach_ah(facts: list, rows: list) -> dict:
     """把 500 亚盘挂到 facts 的 markets.ah。
 
-    对齐键优先级：① 500 行的 fid（== titan sid，需 trade.500.com 列表页可解析）
-    ② (date, 竞彩编号) —— facts.ids.jingcai_no 与 500 的 processname 编号（如 周四001）。
+    对齐键优先级：① 500 行的 fid ② (date, 竞彩编号) ③ (date±1, 规范队名主客精确)。
     只补缺，不覆盖已有 ah；已有 ah 的场次只做一致性计数（conflict）。返回统计。
     """
     by_fid = {str(r["fid"]): r for r in rows if r.get("fid")}
     by_code = {(str(r.get("date") or ""), str(r.get("code") or "")): r
                for r in rows if r.get("code")}
-    hit = miss = conflict = filled = by_code_hit = 0
+    by_name = _name_idx(rows)
+    hit = miss = conflict = filled = by_code_hit = by_name_hit = 0
     for f in facts:
-        fid = str(f.get("fid") or "")
-        code = str((f.get("ids") or {}).get("jingcai_no") or "")
-        r = by_fid.get(fid)
-        if r:
-            by_code_hit += 0
-        elif code:
-            r = by_code.get((str(f.get("date") or ""), code))
-            if r:
-                by_code_hit += 1
+        r, how = _lookup_row(f, by_fid, by_code, by_name)
+        if how == "code":
+            by_code_hit += 1
+        elif how == "name":
+            by_name_hit += 1
         if not r:
             miss += 1
             continue
@@ -212,9 +282,7 @@ def attach_ah(facts: list, rows: list) -> dict:
     # 只有当日/在售场次拿得到 → jz 频道覆盖率靠日更累积，不进历史回填
     jz_filled = jz_conflict = 0
     for f in facts:
-        fid = str(f.get("fid") or "")
-        code = str((f.get("ids") or {}).get("jingcai_no") or "")
-        r = by_fid.get(fid) or (by_code.get((str(f.get("date") or ""), code)) if code else None)
+        r, _how = _lookup_row(f, by_fid, by_code, by_name)
         if not r:
             continue
         raw = (r.get("hcp") or "").strip()
@@ -232,6 +300,7 @@ def attach_ah(facts: list, rows: list) -> dict:
         jz_filled += 1
     return {"rows": len(rows), "facts": len(facts), "matched": hit, "missed": miss,
             "filled": filled, "conflict": conflict, "by_code": by_code_hit,
+            "by_name": by_name_hit,
             "jz_filled": jz_filled, "jz_conflict": jz_conflict}
 
 

@@ -28,7 +28,7 @@ def _net_facts(date, workers=6):
     facts = normalize.normalize_results(zqdc.as_doc(rows), bd_by_key={}, jz_by_sid={})
     st = {"date": date, "rows": len(rows), "facts": len(facts)}
     try:
-        st["ah"] = odds500.attach_ah(facts, odds500.fetch(date))
+        st["ah"] = odds500.attach_ah(facts, odds500.fetch_window(date))
     except Exception as e:                        # 网络抖动只记 anomalies，不断流
         st["ah_err"] = f"{type(e).__name__}: {e}"
     try:
@@ -187,7 +187,7 @@ def _enrich_live(facts):
     try:
         for d in sorted({f.get("date") for f in rec if f.get("date")}):
             sub = [f for f in rec if f.get("date") == d]
-            st.setdefault("jz", {})[d] = odds500.attach_ah(sub, odds500.fetch(d))
+            st.setdefault("jz", {})[d] = odds500.attach_ah(sub, odds500.fetch_window(d))
     except Exception as e:
         st["jz_err"] = f"{type(e).__name__}: {e}"
     return st
@@ -229,7 +229,10 @@ def build(since=None, until=None, force=False, write_db=True, source="legacy", e
     if until:
         facts = [f for f in facts if (f.get("date") or "") <= until]
     kept, dropped = dedup.dedup_same_match(facts)
-    en_st = _enrich_live(kept) if (enrich and source == "legacy") else None
+    # --enrich 对两条路径都生效：net 路径的 _net_facts 只给 zqdc(欧赔/编号/比分)+500亚盘+北单，
+    # 缺 markets.hk(HKJC)、竞彩池扩容、以及「上一版快照已抓到的 markets 沉淀(carried)」。
+    # 少了这几个，换成 --source net 的日更会一夜之间丢掉 hk/jz 覆盖（开赛后 500/HKJC 撤盘，补不回来）。
+    en_st = _enrich_live(kept) if enrich else None
 
     by_date = OrderedDict()
     for f in kept:
@@ -269,7 +272,7 @@ def main(argv=None):
     ap.add_argument("--source", choices=("legacy", "net"), default="legacy",
                     help="legacy=旧仓 JSON 存量(历史)；net=真联网当日窗口(日更)")
     ap.add_argument("--enrich", action="store_true",
-                    help="给在售窗口(>=今天-2)的存量 facts 增补 markets.hk/markets.jz（真联网，一次性补齐用）")
+                    help="给在售窗口(>=今天-2)的 facts 增补 markets.hk(HKJC)/竞彩池扩容/carried 沉淀（legacy 与 net 两路径都生效）")
     a = ap.parse_args(argv)
     r = build(a.since, a.until, a.force, write_db=not a.no_db, source=a.source, enrich=a.enrich)
     print(json.dumps({k: v for k, v in r.items() if k != "snapshots"}, ensure_ascii=False))
