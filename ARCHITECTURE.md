@@ -25,9 +25,10 @@ football-core/
 ├── compute/
 │   ├── manifest.py         ✅ manifest 与 stage_done 的唯一写入方
 │   ├── engine/             ✅ src/{config,dewater,poisson,lambda,stars,predict}.mjs + build.mjs → dist/engine.final.js（19,744B，纯 JS 数学核，不含 LGBM）
-│   └── predict/            ✅ dewater → lambda_solver(Newton) → poisson → stars → channels → parlay → pipeline
+│   └── predict/            ✅ dewater → lambda_solver(Newton) → poisson → stars → channels → parlay → pipeline；+ `lgbm.py`（LGBM v11 推理，只读旁路，产物 `dist/lgbm.json`）
+├── models/                 ✅ lgbm_v11.json（旧仓 `data/cache/lgbm_model.json` 只读副本，v11/39 特征/120 树×3/lr 0.05；sha256 锁定于 `publish/fixtures/lgbm_golden.json`）
 ├── config/                 ✅ lambda.yaml(v2.0.0) / rules.yaml(v3.40.0) / channels.yaml(v1.0.1)（带 version + sha256）
-├── publish/                ✅ gen_real.py(--check) / gen_v2.py(v2 同构导出) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,livedetail,publish,evaluate,zqdc,livedetail,thresholds,v2,wc500,jcpage}.mjs（14 文件 1505 项）/ gen_baseline.py / baseline/frozen.json
+├── publish/                ✅ gen_real.py(--check) / gen_v2.py(v2 同构导出) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,livedetail,publish,evaluate,zqdc,livedetail,thresholds,v2,wc500,jcpage,lgbm}.mjs（15 文件 1549 项）/ gen_baseline.py / baseline/frozen.json
 ├── evaluate/
 │   ├── backtest/           ✅ calibration / fit_temperature / calibrate_thresholds
 │   ├── ledger/ clv_close/ clv_snapshot/   ✅ ledger.py / clv_close.py / clv_snapshot.py
@@ -65,7 +66,7 @@ python3 run_pipeline.py ... --verify                                     # publi
 python3 run_pipeline.py ... --from compute                               # 指定起始阶段
 python3 publish/gen_real.py --check                                      # publish 幂等校验（逐字节）
 python3 publish/gen_baseline.py && node publish/run_tests.mjs            # 重冻基线 + 跑测试
-node publish/run_tests.mjs                                               # 实跑结果：14 文件 / 1505-1505 通过
+node publish/run_tests.mjs                                               # 实跑结果：15 文件 / 1549-1549 通过
 python3 publish/gen_v2.py                                                # v2 同构导出 dist/product/v2.json（旧看板字段）
 ```
 
@@ -216,7 +217,7 @@ hg 温度 T=4.0 时 logloss ≈ 0.6931（≈硬币）→ `channels.yaml` 标 `ed
 | # | 门槛 | 现状 |
 |---|---|---|
 | 1 | 同 manifest 重跑 → 逐字节一致 | ✅ `--verify` 比对 predictions.json sha |
-| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 14 文件 1505/1505（含 engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3；publish/evaluate 出口与只读守卫；zqdc+form+快照幂等 28 项；v2 同构导出 24 项；wc500 24 项；jcpage 21 项；阈值标定 18 项） |
+| 2 | 测试全过 + 冻结基线 diff 在阈值内 | ✅ 15 文件 1549/1549（含 engine_parity 1200 场 JS≡Python，tol lh/la 2e-4、tri/prob 2e-3；publish/evaluate 出口与只读守卫；zqdc+form+快照幂等 28 项；v2 同构导出 24 项；wc500 24 项；jcpage 21 项；lgbm 44 项；阈值标定 18 项） |
 | 3 | 5278 场前向 Brier/LogLoss/ECE 不退化 | ⚠ 已算 logloss/ECE，未与旧基线对照 |
 | 4 | 分档单调性 ★1→★5 严格递增 | ✅ hk/tg 已验证；hg 无 edge 已剔除 |
 | 5 | 样本外 CLV>0 占比不显著低于旧系统 | ⚠ clv_snapshot 已落 1 份，clv_close 如实报 insufficient_history（需≥2 份，即等下一个水位） |
@@ -253,7 +254,7 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 | # | 门槛 | 状态 | 证据 |
 |---|---|---|---|
 | 1 | 同 manifest 重跑逐字节一致 | ✅ | `gen_real.py --check`：4 产物逐字节一致 |
-| 2 | `125/125` + 冻结基线 diff 在阈值内 | ✅ | `publish/run_tests.mjs`：**14 文件 1505/1505**（engine_parity + math + config + sources + hkjc + beidan + livedetail + publish + evaluate + zqdc + wc500 24 + jcpage 21 + thresholds + v2；0 失败） |
+| 2 | `125/125` + 冻结基线 diff 在阈值内 | ✅ | `publish/run_tests.mjs`：**15 文件 1549/1549**（engine_parity + math + config + sources + hkjc + beidan + livedetail + publish + evaluate + zqdc + wc500 24 + jcpage 21 + lgbm 44 + thresholds + v2；0 失败） |
 | 3 | 5278 前向样本 Brier/LogLoss/ECE 不退化 | ✅ | 两口径都过：①全量配对双跑（10,687 场）Brier −0.0256 / LogLoss −0.0354 / ECE −0.0164；②**前向样本**（`--forward 5278` → `lambda_compare_forward.json`，按 `facts.match_time` 排序取尾部，窗口 2026-10-04 13:00 ~ 2026-12-17 07:30，n=5223 用/55 跳）newton vs legacy：Brier **−0.02655**、LogLoss **−0.03642**、ECE **−0.02488**（三项全优，`auto_apply: false`） |
 | 4 | ★1→★5 严格递增且 ECE 低于阈值 | ⚠️ | 全窗 hk 40.4/52.7/62.3/71.8/83.7 ✓；8 天实跑 tg 分档不单调（小样本，按用户口径不改规则） |
 | 5 | 样本外 CLV>0 占比不显著低于旧系统 | 🔄 | `clv_close` 已跑通 n=74 / `mean_clv 0.0014` / 正占比 37.8%（修复前恒 0 的根因是 `generated_at` 锚点）；样本仍小，未与旧系统对比 → 继续累积 |
@@ -263,7 +264,7 @@ anomalies: ingest snapshot_refused_immutable ×8（12-10~12-17 快照已存在 �
 
 ## 10. 已知缺口
 
-1. LGBM v11（0.4995 / 120 场 / 深度 5 / lr 0.05）未迁入 JS 引擎（当前引擎是纯数学核，`engine_version` 为引擎文件哈希）。
+1. **LGBM v11 已迁移（Python 推理，2026-12-18）**：`compute/predict/lgbm.py`（模型资产 `models/lgbm_v11.json`，旧仓 `data/cache/lgbm_model.json` 只读副本，v11/39 特征/120 树×3 类/深度 5/lr 0.05），复刻 `extract_lgbm_features`（39 维同序）、`calc_model_probs`（联赛基准率先验 + `LEAGUE_PRIOR_LAMBDA 0.15`）与 `predict_lgbm`（纯 Python 树遍历 + softmax，与旧仓黄金值对齐 `1e-9`，fixture `publish/fixtures/lgbm_golden.json`）。只读旁路：产物 `dist/lgbm.json`，**不参与出单**（`dist/product/` 仍只由 publish 写）。特征映射：`markets.hk`(odds/open) 优先 → `markets.1x2`；`pin_*` 入的是**去水隐含概率**；缺源字段（排名/积分/近3场/xG）按约定置 `0.0` 并记 `n_filled`。全窗只读回测（`evaluate/shadow/lgbm_backtest.py`，n=10,687，`auto_apply: false`）：lgbm acc 0.4985 / logloss 1.0343 / brier 0.6211；同批 market 隐含 argmax 0.5262 / logloss 0.9760；`calc_model_probs` 0.5284。**不达标属预期**——新仓历史仅有 1x2 盘，缺旧仓训练用的 pinnacle 开收盘/排名/积分/xG（特征 filled 仅 10~13/39），故不能与旧仓 test_acc 0.4995 直接对比。JS 引擎仍是纯数学核（不含 LGBM）；改引擎/出单口径需用户拍板 + 双跑。
 2. 冻结基线是 10,744 场（旧仓 4377 场 / 5278 前向样本子集未另冻）。门槛 3 已双口径闭环：全量 10,687 配对 + 前向尾部 5278（n=5223）由 `lambda_compare.py --forward 5278` 复算，三项全优。
 3. CLV 采集已自动化（Hermes cron `a7ce3b3f6d86` 每 20 分钟 `7,27,47`）：`clv_snapshot --live` 用 titan007 1x2d 全公司均值抓**未开赛**场次的即时欧赔 → append-only 快照；`clv_close` 改为逐场配对（出单价 = 最贴近 `predictions.generated_at` 的快照，收盘价 = 开赛前最后一份）。已跑通 n=77（`mean_clv 0.0`，出单瞬间与快照同刻，真 CLV 要等水位动）。配套 cron `b3513658ca58`（每日 13:20/17:20）跑 `run_pipeline.py` 影子出单——事实快照不刷新就没有当期场次可采。
 4. 源层：titan007 欧赔 + odds500 亚盘 + HKJC + 北单 + livedetail + **zqdc**（`bfdata_ut.js` 取赛程/北单期号/竞彩编号/比分，`f[12]` 月份 0 基两种编码都吃；`date` 记窗口日不是开球日；比分只在 `-1` 完场或 `3` 且开球+150min 后写；竞彩号只标注不加场；选集 = **北单 ∪ 竞彩池** ∪ 24h 窗口（竞彩池 = bfdata 带竞彩编号、不在北单池的场次，`source="jingcai"`、无北单号；不收则 jz 频道永远 0 覆盖 —— 实测 12-16/12-17 各 +8 场，`markets.jz` 从 0 → 8、v2 `jz` 覆盖 0 → 8）；原「北单 ∪ 24h 窗口」的窗口规则不变、窗口空退全部北单**但只在窗口日 == 页面当日(±1) 时允许回退**（bfdata 是滚动当日页，对历史日回退会把当日在售 18 场错标成历史日期 → 已实测 12-14/12-15/12-19 由 18 行变 0 行）。实测 12-17 共 18 场，与旧仓 results.json 同日重叠 18/18、字段差异 0，赔率相对差中位 0.54%（两次采样时间差））。**form 不再外取**：`ingest/align/form.py` 由本仓已完赛事实内算（近 5 场、严格早于该场日；与旧仓口径逐字一致），实测 home_gd 26/28、away_gd 22/28 与旧值完全一致，其余偏差均值 0.01/0.10（旧仓 DB 时间线覆盖略异），换算 λ 约 0.02（`form_lh_weight 0.22`）。`build_snapshot --enrich` 对 ≥今天-2 的存量 facts 做一次性真联网补齐：① 竞彩池扩容（`zqdc.fetch_day` 里带竞彩编号、facts 没有的场次按 fid 判重后补入）② `markets.hk` = HKJC 主客和 1x2（`zqdc` 的 `hk` 字段原本已抓到但被丢弃，现入 `normalize`，实测 94/110 场补齐、冲突 0、零新增请求）③ `markets.jz` 由 `odds500.attach_ah` 按竞彩编号对齐（实测 12-17 8/8 补齐）。**非确定性**：写入内容依赖运行时联网结果，统计落在 snapshot meta 的 `enrich` 键下（`pool_added` / `hk` / `jz` / `*_err`）以便审计；历史日期一个字节不动。`build_snapshot --source net` 走「zqdc → odds500 亚盘 → beidan500 北单 → form」日更链，实测 12-17：18 facts / ah 补 8 冲突 0 / bd 补 18 冲突 0 / 1x2 18 / form 18。`--source legacy` 只留存量历史。**nowscore 标 deprecated + 复活条件**（见 `titan007.SOURCES`）。**事实层幂等修复**：`writer` 的内容 sha 剔除 `created_at`（时间戳不是内容），同输入重跑才落 `unchanged`，此前永远算「变更 → refused_immutable」，续跑等价的地基失效。

@@ -1,0 +1,46 @@
+{
+ "auto_apply": false,
+ "caveat": "新仓历史仅有 1x2 盘、缺 pinnacle 开收盘/排名/积分/近3场/xG（按约定置 0.0）→ 不能与旧仓 v11 test_acc 0.4995 直接对比；本报告用于同批自洽性对照。",
+ "engine": {
+  "model": "lgbm_v11",
+  "model_version": 11,
+  "n_features": 39
+ },
+ "metrics": {
+  "lgbm": {
+   "acc": 0.49854963974922806,
+   "brier": 0.621123984641296,
+   "logloss": 1.0342709338908054,
+   "n": 10687
+  },
+  "market": {
+   "acc": 0.5261532703284364,
+   "brier": 0.5808787271582907,
+   "logloss": 0.9759923325079233,
+   "n": 10687
+  },
+  "model_base": {
+   "acc": 0.528398989426406,
+   "brier": 0.585509655047457,
+   "logloss": 0.9843225089019283,
+   "n": 10687
+  }
+ },
+ "note": "只读旁路：不参与出单、不改 config/rules/λ。",
+ "sample": {
+  "feature_filled_hist": {
+   "10": 3,
+   "11": 514,
+   "12": 2213,
+   "13": 7957
+  },
+  "n_facts": 10687,
+  "n_skip": 0,
+  "n_used": 10687,
+  "odds_src": {
+   "1x2": 10687
+  },
+  "since": null,
+  "until": null
+ }
+}
