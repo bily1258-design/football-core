@@ -1,0 +1,38 @@
+{
+ "generated_at": null,
+ "baseline": {
+  "path": "publish/baseline/frozen.json",
+  "n_facts": 10744,
+  "inputs_sha256": "56df3491229b2835ef256d4598f54e4812ee492abc3d8868866974512f6206a2"
+ },
+ "variant": "newton_inverse vs legacy_linear(0.75+0.5q)",
+ "note": "legacy 侧无「近5场净胜球」字段，form 修正取 0；两变体同口径配对比较",
+ "sample": {
+  "mode": "forward_tail",
+  "n_requested": 5278,
+  "cut_from": "2026-10-04 13:00",
+  "cut_to": "2026-12-17 07:30",
+  "undated_dropped": 0
+ },
+ "n_used": 5223,
+ "n_skipped": 55,
+ "newton": {
+  "n": 5223,
+  "brier": 0.58275,
+  "logloss": 0.98139,
+  "ece": 0.02692
+ },
+ "legacy": {
+  "n": 5223,
+  "brier": 0.6093,
+  "logloss": 1.01781,
+  "ece": 0.0518
+ },
+ "auto_apply": false,
+ "verdict": "newton 在三项指标上不劣于 legacy",
+ "delta_newton_minus_legacy": {
+  "brier": -0.02655,
+  "logloss": -0.03642,
+  "ece": -0.02488
+ }
+}

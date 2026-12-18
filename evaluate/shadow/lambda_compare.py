@@ -92,6 +92,11 @@ def ece(pairs):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--forward", type=int, default=0,
+                    help="只跑按比赛日排序的**后 N 场**（前向样本口径）；结果另存 "
+                         "lambda_compare_forward.json，不覆盖全量报告")
+    ap.add_argument("--since", default=None, help="含首：按 facts.match_time >= 此日期")
+    ap.add_argument("--until", default=None, help="含尾：按 facts.match_time <= 此日期")
     a = ap.parse_args(argv)
 
     base = json.loads((ROOT / "publish" / "baseline" / "frozen.json").read_text())
@@ -101,7 +106,30 @@ def main(argv=None) -> int:
 
     con = sqlite3.connect(str(ROOT / "ingest" / "football.db"))
     scores = {str(f): s for f, s in con.execute("select fid, score from facts")}
+    mtime = {str(f): (t or "") for f, t in
+             con.execute("select fid, match_time from facts")}
     con.close()
+
+    # 前向样本口径：按比赛日排序后取尾部 N 场（frozen.json 的记录不带日期，
+    # 日期来自 facts.match_time；缺日期的记录排最前，不进尾部）。
+    fwd_note = None
+    if a.since or a.until or a.forward:
+        if a.since:
+            recs = [r for r in recs if mtime.get(str(r["fid"]), "") >= a.since]
+        if a.until:
+            recs = [r for r in recs if mtime.get(str(r["fid"]), "")[:10] <= a.until]
+        dated = [r for r in recs if mtime.get(str(r["fid"]))]
+        undated = [r for r in recs if not mtime.get(str(r["fid"]))]
+        dated.sort(key=lambda r: mtime[str(r["fid"])])
+        if a.forward and a.forward < len(dated):
+            cut = len(dated) - a.forward
+            fwd_note = {"mode": "forward_tail", "n_requested": a.forward,
+                        "cut_from": mtime[str(dated[cut]["fid"])],
+                        "cut_to": mtime[str(dated[-1]["fid"])],
+                        "undated_dropped": len(undated)}
+            recs = dated[cut:]
+        else:
+            recs = dated + undated
 
     stat = {k: {"brier": [], "ll": [], "conf": []} for k in ("newton", "legacy")}
     used = skipped = 0
@@ -140,6 +168,7 @@ def main(argv=None) -> int:
                      "inputs_sha256": base.get("inputs_sha256")},
         "variant": "newton_inverse vs legacy_linear(0.75+0.5q)",
         "note": "legacy 侧无「近5场净胜球」字段，form 修正取 0；两变体同口径配对比较",
+        "sample": fwd_note or {"mode": "full_frozen_baseline"},
         "n_used": used, "n_skipped": skipped,
         "newton": agg("newton"), "legacy": agg("legacy"),
         "auto_apply": False,
@@ -152,7 +181,9 @@ def main(argv=None) -> int:
         worse = [k for k, v in d.items() if v > 0.002]
         rep["verdict"] = ("newton 在三项指标上不劣于 legacy" if not worse
                           else f"newton 变差：{', '.join(worse)}（不许合）")
-    out = ROOT / "evaluate" / "shadow" / "lambda_compare.json"
+    name = "lambda_compare_forward.json" if (a.forward or a.since or a.until) \
+        else "lambda_compare.json"
+    out = ROOT / "evaluate" / "shadow" / name
     out.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({k: rep[k] for k in ("n_used", "n_skipped", "newton", "legacy",
                                           "delta_newton_minus_legacy", "verdict")},
