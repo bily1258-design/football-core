@@ -98,11 +98,17 @@ def ch_tg(fact, ctx):
 
 
 def ch_hg(fact, ctx):
-    """胜负过关：亚盘半球盘 2way（无走盘），主客是水位不是 SP。"""
-    ah = (fact.get("markets") or {}).get("ah") or {}
-    if ah.get("handicap") is None:
-        return _skip("hg", "no asian handicap")
-    hcap = float(ah["handicap"])
+    """胜负过关：北单 bd.cur 半球盘 2way（无走盘），主客是水位不是 SP。
+
+    旧实现读 markets.ah（亚盘四分之一盘），把亚盘的 1.25/0.75 当成了胜负过关盘 ——
+    两点都错：口径不同（亚盘可走半盘）、且 HKJC 独有场次根本没有北单胜负过关盘。
+    """
+    bd = (fact.get("markets") or {}).get("bd") or {}
+    cur = bd.get("cur") or {}
+    hcap = cur.get("handicap")
+    if hcap is None:
+        return _skip("hg", "no bd cur (胜负过关) handicap")
+    hcap = float(hcap)
     w, l = poisson.handicap_2way(ctx["lh"], ctx["la"], hcap)
     p2 = star_mod.calibrate_tri([w, l], "hg")
     idx = 0 if p2[0] >= p2[1] else 1
@@ -114,18 +120,38 @@ def ch_hg(fact, ctx):
     # 口径：canonical handicap 主让为正（hcap>0 主队让球）；hg 主客是水位不是 SP
     home_txt = ("主队让%s" % hcap) if hcap > 0 else (("主队受让%s" % -hcap) if hcap < 0 else "主队平手")
     away_txt = ("客队让%s" % -hcap) if hcap < 0 else (("客队受让%s" % hcap) if hcap > 0 else "客队平手")
-    return {"channel": "hg", "status": "ok", "pick": "home" if idx == 0 else "away",
-            "pick_cn": home_txt if idx == 0 else away_txt,
-            "probs": [round(x, 4) for x in p2],
-            "prob": round(prob, 4), "cover_prob": round(prob, 4), "star": st,
-            "handicap": hcap, "gap_watch": bool(gap), "notes": notes}
+    rec = {"channel": "hg", "status": "ok", "pick": "home" if idx == 0 else "away",
+           "pick_cn": home_txt if idx == 0 else away_txt,
+           "probs": [round(x, 4) for x in p2],
+           "prob": round(prob, 4), "cover_prob": round(prob, 4), "star": st,
+           "handicap": hcap, "pair": "bd.cur", "gap_watch": bool(gap), "notes": notes}
+    if cur.get("home") is not None and cur.get("away") is not None:
+        rec["odds"] = [round(float(cur["home"]) + 1.0, 2), round(float(cur["away"]) + 1.0, 2)]
+    return rec
+
+
+def _hc_cap(key, mk):
+    """取该频道的让球盘口。bd 必须用 bd.open（北单「让球胜平负」整数盘）；
+    bd.handicap 是「胜负过关」的半球盘，拿它跑三向会让让平恒为 0。"""
+    if key == "bd":
+        op = mk.get("open") or {}
+        if op.get("handicap") is not None:
+            return float(op["handicap"])
+        h = mk.get("handicap")
+        if h is None:
+            return None
+        h = float(h)
+        # 旧快照兜底：胜负过关盘恒为半球（±0.5/±1.5…），整数 flat 只会是让球胜平负
+        return h if abs(h - round(h)) < 1e-9 else None
+    h = mk.get("handicap")
+    return float(h) if h is not None else None
 
 
 def _handicap_channel(ch, fact, ctx, key, pool_probs=None):
     mk = (fact.get("markets") or {}).get(key) or {}
-    if mk.get("handicap") is None:
+    hcap = _hc_cap(key, mk)
+    if hcap is None:
         return _skip(ch, f"no {key} handicap")
-    hcap = float(mk["handicap"])
     w, d, l = poisson.handicap_3way(ctx["lh"], ctx["la"], hcap)
     p3 = star_mod.calibrate_tri([w, d, l], ch)
     idx = max(range(3), key=lambda i: p3[i])
@@ -134,10 +160,14 @@ def _handicap_channel(ch, fact, ctx, key, pool_probs=None):
     st, notes = star_mod.apply_adjust(st, handicap=hcap)
     floor = star_mod.p_floor(ch)
     gap = floor is not None and prob < floor
-    return {"channel": ch, "status": "ok", "pick": ["w", "d", "l"][idx],
-            "pick_cn": ["让胜", "让平", "让负"][idx], "prob": round(prob, 4),
-            "cover_prob": round(prob, 4), "star": st, "handicap": hcap,
-            "gap_watch": bool(gap), "notes": notes, "probs": [round(x, 4) for x in p3]}
+    rec = {"channel": ch, "status": "ok", "pick": ["w", "d", "l"][idx],
+           "pick_cn": ["让胜", "让平", "让负"][idx], "prob": round(prob, 4),
+           "cover_prob": round(prob, 4), "star": st, "handicap": hcap,
+           "gap_watch": bool(gap), "notes": notes, "probs": [round(x, 4) for x in p3]}
+    odds = (mk.get("open") or {}).get("odds") if key == "bd" else mk.get("odds")
+    if odds and len(odds) == 3:
+        rec["odds"] = [float(x) for x in odds]
+    return rec
 
 
 def ch_bd(fact, ctx, pool_probs=None):
@@ -145,7 +175,17 @@ def ch_bd(fact, ctx, pool_probs=None):
 
 
 def ch_jz(fact, ctx):
-    return _handicap_channel("jz", fact, ctx, "jz")
+    """竞足让球胜平负 + 竞足胜平负（无让球，仅对照展示，不进票）。"""
+    rec = _handicap_channel("jz", fact, ctx, "jz")
+    if rec.get("status") != "ok":
+        return rec
+    tri = star_mod.calibrate_tri(ctx["tri"], "jz")
+    i3 = max(range(3), key=lambda i: tri[i])
+    rec["plain"] = {"pick": ["home", "draw", "away"][i3],
+                    "pick_cn": ["主胜", "平局", "客胜"][i3],
+                    "prob": round(float(tri[i3]), 4)}
+    rec["p3"] = [round(float(x), 4) for x in tri]
+    return rec
 
 
 CHANNELS = {"hk": ch_hk, "tg": ch_tg, "hg": ch_hg, "bd": ch_bd, "jz": ch_jz}

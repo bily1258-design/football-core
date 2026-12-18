@@ -73,9 +73,12 @@ def normalize_results(doc, bd_by_key=None, jz_by_sid=None):
             markets["hk"] = mk
         fid = str(m.get("fid") or "")
         if bd_by_key:
-            h = bd_by_key.get(fid) or bd_by_key.get((m.get("date"), fid))
-            if h is not None:
-                markets["bd"] = {"handicap": canon_handicap(h), "handicap_raw": h}
+            pay = bd_by_key.get(fid) or bd_by_key.get((m.get("date"), fid))
+            if pay:
+                if isinstance(pay, dict):
+                    markets["bd"] = dict(pay)
+                else:   # 旧调用方传标量（仅盘口）
+                    markets["bd"] = {"handicap": canon_handicap(pay), "handicap_raw": pay}
         if jz_by_sid:
             h = jz_by_sid.get(fid)          # 竞足 sid == titan fid
             if h is not None:
@@ -97,19 +100,53 @@ def normalize_results(doc, bd_by_key=None, jz_by_sid=None):
 
 
 def bd_handicaps(pool_doc):
+    """bjdc_pool → {fid|(date,fid): markets["bd"] 载荷}（形态同 beidan500.build_bd）。
+
+    口径：open = 北单「让球胜平负」整数让球盘（3 向，含让平/走盘）；
+          cur  = 北单「胜负过关」半球盘 2way（水位 = SP - 1，无走盘）。
+    旧实现只取 cur.hcp 当 markets["bd"]["handicap"] —— 等于拿胜负过关的半球盘去跑
+    让球胜平负三向，让平恒为 0；且丢掉了 open/cur 两套盘。此处按 500 源同形补齐。
+    """
     out = {}
+
+    def _pay(r):
+        o, c = r.get("open") or {}, r.get("cur") or {}
+        m = {}
+        so = [_f(v) for v in (o.get("sp") or [])]
+        if len(so) == 3 and all(v and v > 1.0 for v in so):
+            m["open"] = {"home": round(so[0] - 1.0, 2), "away": round(so[2] - 1.0, 2),
+                         "draw": round(so[1] - 1.0, 2), "odds": [round(v, 3) for v in so],
+                         "handicap": canon_handicap(o.get("hcp")),
+                         "handicap_raw": _f(o.get("hcp")), "push": True}
+        sc = [_f(v) for v in (c.get("sp") or [])]
+        if len(sc) == 2 and all(v and v > 1.0 for v in sc):
+            m["cur"] = {"home": round(sc[0] - 1.0, 2), "away": round(sc[1] - 1.0, 2),
+                        "odds": [round(v, 3) for v in sc],
+                        "handicap": canon_handicap(c.get("hcp")),
+                        "handicap_raw": _f(c.get("hcp"))}
+        head = m.get("cur") or m.get("open")
+        if head:
+            m["handicap"], m["handicap_raw"] = head["handicap"], head["handicap_raw"]
+        else:
+            h = _f(c.get("hcp"))
+            if h is None:
+                h = _f(o.get("hcp"))
+            if h is None:
+                return None
+            m["handicap"], m["handicap_raw"] = canon_handicap(h), h
+            m["price_missing"] = True
+        m["src"] = "bjdc_pool"
+        return m
+
     for r in pool_doc.get("rows") or []:
-        cur = r.get("cur") or {}
-        h = _f(cur.get("hcp"))
-        if h is None:
-            h = _f((r.get("open") or {}).get("hcp"))
-        if h is None:
+        pay = _pay(r)
+        if not pay:
             continue
         # bjdc_pool.fid 是北单自己的场次号，与 titan fid 不同；
         # 对齐靠 hit.fid（已匹配到的 titan 场次）；没有 hit 时退回自身 fid。
         tf = str((r.get("hit") or {}).get("fid") or r.get("fid"))
-        out[tf] = h
-        out[(r.get("date"), tf)] = h
+        out[tf] = pay
+        out[(r.get("date"), tf)] = pay
     return out
 
 

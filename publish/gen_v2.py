@@ -60,11 +60,15 @@ def _tg(rec):
 
 def _hg(rec):
     h = rec.get("handicap")
+    od = rec.get("odds") or None
     return {
         "h": h, "ht": _body(h), "p": rec.get("probs") or [],
         "d": "主" if rec.get("pick") == "home" else "客",
         "star": rec.get("star"), "lg": -1, "dp": 0, "alt_adj": 0, "hit": None,
-        "water": None, "wraw": None, "up": None,
+        "odds": od,
+        # 胜负过关主客是水位（SP - 1），不是 SP
+        "water": ([round(float(x) - 1.0, 2) for x in od] if od else None),
+        "wraw": None, "up": None,
     }
 
 
@@ -75,18 +79,22 @@ def _bd(rec, mk):
         "h": h, "ht": _body(h), "p": rec.get("probs") or [],
         "d": {"w": "主", "d": "和", "l": "客"}.get(pick, ""),
         "p_": rec.get("prob"), "star": rec.get("star"), "lg": -1, "dp": 0,
-        "alt_adj": 0, "hit": None, "odds": (mk.get("odds") or None), "up": None,
+        "alt_adj": 0, "hit": None,
+        "odds": (rec.get("odds") or (mk or {}).get("odds") or None), "up": None,
     }
 
 
 def _jz(rec, mk, pred, pp):
     h = rec.get("handicap")
-    p3 = rec.get("probs") or []
-    o = {"d": pred, "p": pp, "hit": None}
+    p3_hcp = rec.get("probs") or []
+    p3 = rec.get("p3") or []            # 无让球三向胜平负（对照盘）
+    plain = rec.get("plain") or {}
+    o = {"d": plain.get("pick_cn") or "", "p": plain.get("prob"),
+         "p3": p3, "hit": None}
     hcp = {
         "h": h, "ht": ("让" + _body(h)) if h is not None else "",
-        "p": p3, "d": rec.get("pick_cn"), "p_": rec.get("prob"),
-        "hit": None, "o": o, "p3": p3,
+        "p": p3_hcp, "d": rec.get("pick_cn"), "p_": rec.get("prob"),
+        "hit": None, "o": o, "p3": p3_hcp,
     }
     return {
         "d": rec.get("pick_cn"), "p": rec.get("prob"),

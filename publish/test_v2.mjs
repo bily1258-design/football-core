@@ -40,11 +40,13 @@ hg = {"channel": "hg", "status": "ok", "pick": "away", "pick_cn": "客队受让2
       "probs": [0.45, 0.55], "prob": 0.55, "cover_prob": 0.55, "star": 1,
       "handicap": 2.5, "gap_watch": False, "notes": []}
 bd = {"channel": "bd", "status": "ok", "pick": "l", "pick_cn": "让负", "prob": 0.66,
-      "cover_prob": 0.66, "star": 0, "handicap": 2.5, "gap_watch": False,
-      "probs": [0.66, 0.0, 0.34], "notes": []}
+      "cover_prob": 0.66, "star": 0, "handicap": 2.0, "gap_watch": False,
+      "probs": [0.14, 0.20, 0.66], "notes": [], "odds": [5.5, 4.0, 1.9]}
 jz = {"channel": "jz", "status": "ok", "pick": "w", "pick_cn": "让胜", "prob": 0.58,
       "cover_prob": 0.58, "star": 4, "handicap": 1.0, "gap_watch": False,
-      "probs": [0.58, 0.22, 0.20], "notes": []}
+      "probs": [0.58, 0.22, 0.20], "notes": [],
+      "p3": [0.47, 0.27, 0.26],
+      "plain": {"pick": "home", "pick_cn": "主胜", "prob": 0.47}}
 
 doc = {"generated_at": "2026-12-17 00:00:00", "run_id": "T1",
        "window": {"since": "2026-12-14", "until": "2026-12-18"},
@@ -74,7 +76,10 @@ out["jz_absent"] = ("jz" not in ms[0])
 j = ms[1].get("jz") or {}
 out["jz_emitted"] = ("jz" in ms[1]) and len(j.get("p3") or []) == 3 and j.get("d3") == ["让胜", "让平", "让负"]
 out["jz_hcp_block"] = (j.get("hcp") or {}).get("h") == 1 and (j.get("hcp") or {}).get("ht") == "让一球"
-out["jz_o_block"] = (j.get("o") or {}).get("d") in ("主胜", "让胜") and (j.get("o") or {}).get("hit") is None
+out["jz_o_block"] = (j.get("o") or {}).get("d") == "主胜" and (j.get("o") or {}).get("hit") is None
+# 竞足两个盘口必须是两块不同数据：o=无让球胜平负对照，主盘/hcp=让球胜平负
+out["jz_two_boards_differ"] = (j.get("o") or {}).get("d") != j.get("d") and (j.get("o") or {}).get("p") == 0.47
+out["hg_water"] = ms[0]["hg"].get("water") is None and ms[1]["hg"].get("water") is None
 # 新仓没有的口径一律 null，不伪造
 out["no_fake"] = ms[0]["imp"] is None and ms[0]["cns"] is None and ms[0]["hk"]["hit"] is None
 out["warn_gap"] = ms[1]["warn"] == "⚠️" and ms[1]["watch"] == 1 and ms[0]["warn"] == "🟢"
@@ -128,7 +133,9 @@ export default {
       ["jz_absent", "缺 markets.jz 时 jz 频道整体不输出"],
       ["jz_emitted", "有 markets.jz 时 jz 字段齐（p3/d3）"],
       ["jz_hcp_block", "jz.hcp 块含让球数+让一球文案"],
-      ["jz_o_block", "jz.o 块含主推且 hit 未结算"],
+      ["jz_o_block", "jz.o 块是无让球三向（主胜/平局/客胜）且 hit 未结算"],
+      ["jz_two_boards_differ", "竞足两盘口数据不同：o=胜平负对照 / 主盘=让球胜平负"],
+      ["hg_water", "胜负过关水位由 SP-1 推出，无水位时不造假"],
       ["no_fake", "新仓没有的口径写 null，不伪造"],
       ["warn_gap", "gap_watch → ⚠️ 且 watch=1"],
       ["check_clean", "结构自检零错误"],
