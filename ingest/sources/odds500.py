@@ -122,25 +122,31 @@ def fetch_odds_xml(date: str | None = None) -> dict:
     return out
 
 
-def fetch_jczq_page() -> list:
-    """竞彩列表行 → [{code, info_id, fid, home, away, date, time, hcp, league}]"""
-    txt = _get(JCZQ_PAGE)
+def fetch_jczq_page(date: str | None = None) -> list:
+    """竞彩列表行 → [{code, info_id, fid, home, away, date, time, hcp, league, score}]
+
+    date 省略=今日在售页；传 'YYYY-MM-DD' 取该日（已完赛的行带 class="bet-tb-tr bet-tb-end"，
+    因此 class 必须用前缀匹配；编号在 data-matchnum，赛果在 a.score 的 'H:A' 文本）。
+    """
+    txt = _get(JCZQ_PAGE + (f"?date={date}" if date else ""))
     rows = []
-    for tr in re.findall(r'<tr class="bet-tb-tr".*?</tr>', txt, re.S):
+    for tr in re.findall(r'<tr class="bet-tb-tr[^"]*".*?</tr>', txt, re.S):
         a = dict(re.findall(r'data-([a-z]+)="([^"]*)"', tr))
         cm = re.search(r"周[一二三四五六日]\d{3}", tr)
-        rows.append({"code": cm.group(0) if cm else "",
+        sc = re.search(r'class="score"[^>]*>(\d+):(\d+)<', tr)
+        rows.append({"code": cm.group(0) if cm else a.get("matchnum", ""),
                      "info_id": a.get("infomatchid", ""), "fid": a.get("fixtureid", ""),
                      "home": a.get("homesxname", ""), "away": a.get("awaysxname", ""),
                      "date": a.get("matchdate", ""), "time": a.get("matchtime", ""),
-                     "hcp": a.get("rangqiu", ""), "league": a.get("simpleleague", "")})
+                     "hcp": a.get("rangqiu", ""), "league": a.get("simpleleague", ""),
+                     "score": f"{sc.group(1)}-{sc.group(2)}" if sc else ""})
     return rows
 
 
 def fetch(date: str | None = None) -> list:
     """统一 payload：亚盘（皇冠 hg 优先 / 澳门 am 回退）合并竞彩列表。"""
     xml = fetch_odds_xml(date)
-    page = {r["info_id"]: r for r in fetch_jczq_page() if r["info_id"]}
+    page = {r["info_id"]: r for r in fetch_jczq_page(date) if r["info_id"]}
     ts = time.strftime("%Y-%m-%d %H:%M:%S")
     out = []
     for mid, v in xml.items():
@@ -154,7 +160,8 @@ def fetch(date: str | None = None) -> list:
                     "time": r.get("time", ""), "league": r.get("league", ""),
                     "home": r.get("home", ""), "away": r.get("away", ""),
                     "hcp": r.get("hcp", ""), "asian": {"hg": hg, "am": am},
-                    "europe": v["europe"], "fetched_at": ts})
+                    "europe": v["europe"], "fetched_at": ts,
+                    "score": r.get("score", "")})
     return out
 
 

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import sys
 from collections import OrderedDict
@@ -35,6 +36,57 @@ def _net_facts(date, workers=6):
         st["bd"] = dict(beidan500.attach_bd(facts, bd_rows), **bd_st)
     except Exception as e:
         st["bd_err"] = f"{type(e).__name__}: {e}"
+    return facts, st
+
+
+def _net_facts_hist(date, workers=6):
+    """历史日真联网路径：完场页(overpage) 提供场次/比分/亚让盘。
+
+    为什么：bfdata 只覆盖今天±1，历史场次列表原本必须读旧仓 results.json（legacy_bridge）。
+    完场页按「比赛日」分组（Over_1213 页含 12-14 凌晨场次），必须取 date-1 与 date 两页
+    再按真实开赛日期过滤——单取 date 页只有 185 场、漏掉全部欧洲夜间场。
+    给不到的东西照实留空（不造假）：欧赔 1x2（titan 1x2d 对完赛场次返 n_rows=0；500 历史
+    页只有 6-8 场竞彩且队名写法不同，不做模糊匹配）、水位、竞彩编号、北单期号、HKJC。
+    """
+    from ingest.sources import overpage
+
+    prev = (datetime.date.fromisoformat(date) - datetime.timedelta(days=1)).isoformat()
+    rows, seen = [], set()
+    for pg in (prev, date):
+        try:
+            got = overpage.fetch_over(pg)
+        except Exception:                          # 次日页偶发 404，单页失败不致命
+            got = []
+        for r in got:
+            if not (r.get("match_time") or "").startswith(date):
+                continue
+            if r["fid"] in seen:
+                continue
+            seen.add(r["fid"])
+            rows.append(r)
+    docs = [{
+        "fid": r["fid"], "date": date, "match_time": r["match_time"], "league": r["league"],
+        "home_team": r["home"], "away_team": r["away"], "score": r["score"],
+    } for r in rows]
+    facts = normalize.normalize_results({"matches": docs}, bd_by_key={}, jz_by_sid={})
+    by_fid = {r["fid"]: r for r in rows}
+    n_ah = 0
+    for f in facts:
+        r = by_fid.get(str(f.get("fid"))) or {}
+        hv = r.get("handicap_raw")
+        if hv in (None, ""):
+            continue
+        # 完场页符号 = 主让为正，与 facts.markets.ah.handicap 同向（不走 canon_handicap 翻号）
+        try:
+            f.setdefault("markets", {})["ah"] = {"handicap": float(hv), "handicap_raw": float(hv),
+                                                 "src": "titan_over_page"}
+            n_ah += 1
+        except (TypeError, ValueError):
+            continue
+    for f in facts:
+        f["src"] = "titan_over_page"
+    st = {"date": date, "pages": [prev, date], "rows": len(rows), "facts": len(facts),
+          "ah": n_ah, "score": sum(1 for r in rows if r.get("score"))}
     return facts, st
 
 
@@ -123,7 +175,12 @@ def build(since=None, until=None, force=False, write_db=True, source="legacy", e
         cur, end = _d.fromisoformat(d0), _d.fromisoformat(d1)
         facts, wm, rebuilt = [], None, []
         while cur <= end:
-            fs, st = _net_facts(cur.isoformat())
+            if cur.isoformat() < _d.today().isoformat():
+                # bfdata(实时页)只覆盖今天±1（昨日只剩 ~2 场残留）：历史日一律走完场页（~230-300 场/日），
+                # 别退化成空，也别回旧仓 results.json
+                fs, st = _net_facts_hist(cur.isoformat())
+            else:
+                fs, st = _net_facts(cur.isoformat())
             rebuilt.append(cur.isoformat())
             facts.extend(fs)
             net_stats.append(st)
