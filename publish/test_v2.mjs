@@ -76,12 +76,15 @@ out["jz_absent"] = ("jz" not in ms[0])
 j = ms[1].get("jz") or {}
 out["jz_emitted"] = ("jz" in ms[1]) and len(j.get("p3") or []) == 3 and j.get("d3") == ["让胜", "让平", "让负"]
 out["jz_hcp_block"] = (j.get("hcp") or {}).get("h") == 1 and (j.get("hcp") or {}).get("ht") == "让一球"
-out["jz_o_block"] = (j.get("o") or {}).get("d") == "主胜" and (j.get("o") or {}).get("hit") is None
+out["jz_o_block"] = (j.get("o") or {}).get("d") == "主胜" and (j.get("o") or {}).get("hit") is True
 # 竞足两个盘口必须是两块不同数据：o=无让球胜平负对照，主盘/hcp=让球胜平负
 out["jz_two_boards_differ"] = (j.get("o") or {}).get("d") != j.get("d") and (j.get("o") or {}).get("p") == 0.47
 out["hg_water"] = ms[0]["hg"].get("water") is None and ms[1]["hg"].get("water") is None
 # 新仓没有的口径一律 null，不伪造
-out["no_fake"] = ms[0]["imp"] is None and ms[0]["cns"] is None and ms[0]["hk"]["hit"] is None
+out["no_fake"] = ms[0]["imp"] is None and ms[0]["cns"] is None and ms[0]["hg"].get("water") is None
+# 命中判定：按比分结算（口径 = evaluate/ledger.settle）；观望(star<1)/走盘/无比分 → null，不伪造
+out["hit_settled"] = (ms[0]["hk"]["hit"] is True and ms[0]["hit"] is True
+                      and ms[0]["tg"]["hit"] is False and ms[0]["bd"]["hit"] is None)
 out["warn_gap"] = ms[1]["warn"] == "⚠️" and ms[1]["watch"] == 1 and ms[0]["warn"] == "🟢"
 out["check_clean"] = gen_v2.check(v) == []
 # 展示层口径：winDayOf 10:00 ~ 次日 10:00
@@ -133,7 +136,8 @@ export default {
       ["jz_absent", "缺 markets.jz 时 jz 频道整体不输出"],
       ["jz_emitted", "有 markets.jz 时 jz 字段齐（p3/d3）"],
       ["jz_hcp_block", "jz.hcp 块含让球数+让一球文案"],
-      ["jz_o_block", "jz.o 块是无让球三向（主胜/平局/客胜）且 hit 未结算"],
+      ["jz_o_block", "jz.o 块是无让球三向（主胜/平局/客胜）+ 按比分结算 hit"],
+      ["hit_settled", "命中判定按比分结算；观望/走盘/无比分留 null"],
       ["jz_two_boards_differ", "竞足两盘口数据不同：o=胜平负对照 / 主盘=让球胜平负"],
       ["hg_water", "胜负过关水位由 SP-1 推出，无水位时不造假"],
       ["no_fake", "新仓没有的口径写 null，不伪造"],

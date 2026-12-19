@@ -135,6 +135,35 @@ def _main_pick(chs):
     return ch, cn, r.get("prob")
 
 
+def _judge():
+    """卡片级命中判定器：口径只一处 = evaluate/ledger.settle。
+
+    返回 (fn, parse_score, v2_blocks)；任一依赖读不到 → (None, None, None)，
+    下游一律留 null（不自己写第二套结算规则）。
+    """
+    try:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from publish import v2_blocks
+        from evaluate.ledger.ledger import parse_score
+    except Exception:  # pragma: no cover
+        return None, None, None
+    return v2_blocks._settle(), parse_score, v2_blocks
+
+
+def _hit(vb, fn, parse_score, ch, rec, sc):
+    """true=命中 / false=未中 / null=待定（走盘·观望·无比分）；star<1 不计判定。"""
+    if vb is None or fn is None or not rec or not sc:
+        return None
+    if int(rec.get("star") or 0) < 1 or not rec.get("pick"):
+        return None
+    ps = parse_score(sc)
+    if not ps:
+        return None
+    r = vb._is_hit(fn, ch, rec, ps[0], ps[1])
+    return True if r == "hit" else (False if r == "miss" else None)
+
+
 def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
     # 展示窗口唯一口径：config/rules.yaml 的 display.history_days（前端 meta.days 也读这里）。
     # 锚点用 generated_at（同 run 内稳定）→ 导出可复算；早于窗口的场次不导出、不展示。
@@ -145,6 +174,7 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
     floor = history_since(anchor)
     rows = [p for p in (pred_doc.get("predictions") or [])
             if not (p.get("date") or "") or (p.get("date") or "") >= floor]
+    jfn, jparse, jvb = _judge()
     out = []
     for r in rows:
         disp = r.get("display") or {}
@@ -187,6 +217,22 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
             m["jz"] = _jz(chs["jz"], disp, pred, pp)
         if chs.get("tg"):
             m["tg"] = _tg(chs["tg"])
+        # 命中判定（历史场次按比分回填；口径 = evaluate/ledger.settle，与战绩同源）
+        sc_ = m["sc"]
+        for ch in ("bd", "hg", "hk", "jz", "tg"):
+            b = m.get(ch)
+            if isinstance(b, dict):
+                b["hit"] = _hit(jvb, jfn, jparse, ch, chs.get(ch), sc_)
+        jz = m.get("jz")
+        if isinstance(jz, dict):
+            jr = chs.get("jz") or {}
+            if isinstance(jz.get("hcp"), dict):
+                jz["hcp"]["hit"] = jz.get("hit")
+            plain = jr.get("plain") or {}
+            if isinstance(jz.get("o"), dict):
+                jz["o"]["hit"] = _hit(jvb, jfn, jparse, "hk",
+                                     {"pick": plain.get("pick"), "star": jr.get("star")}, sc_)
+        m["hit"] = _hit(jvb, jfn, jparse, _ch, chs.get(_ch), sc_)
         out.append(m)
     out.sort(key=lambda x: (x["d"], x["t"], x["id"]))
     v = pred_doc.get("versions") or {}
