@@ -11,6 +11,8 @@
   dist/pages/data/v2.json      与 dist/product/v2.json 逐字节相同
   dist/pages/data/v2_boot.json 首屏小包：全部顶层块 + 近 2 日场次, partial=true
   dist/pages/data/v2_stamp.json 内容指纹 {"v": sha256(v2.json)[:12]}
+  dist/pages/data/parlay_hist/<date>.json 按销售日切出的串关票面（前端回看用，
+                                只搬 parlay_view.ch，不重算）
 
 用法：python3 publish/gen_pages.py [--v2 <path>] [--out <dir>] [--check]
 """
@@ -31,6 +33,10 @@ V2_DEF = DIST / "product" / "v2.json"
 OUT_DEF = DIST / "pages"
 FRONT = ("index.html", "v2.html", "v2.js", "v2.css")
 BOOT_KEEP_DAYS = 1          # 首屏小包保留「昨天起」的场次（老前端口径）
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from publish.v2_blocks import parlay_hist_files  # noqa: E402
 
 
 def sha12(b: bytes) -> str:
@@ -75,6 +81,20 @@ def check(doc: dict, out: Path) -> list[str]:
         errs.append("v2_boot.json 缺 partial=true")
     if len(boot.get("matches") or []) > len(d2.get("matches") or []):
         errs.append("v2_boot.json 场次数超过全量")
+    # 串关回看：parlay_view 里出现过的每个销售日都要有对应文件
+    pv = d2.get("parlay_view") or {}
+    want = sorted({(n or {}).get("date") for n in (pv.get("ch") or {}).values()
+                   if (n or {}).get("date")})
+    for d in want:
+        p = out / "data" / "parlay_hist" / ("%s.json" % d)
+        if not p.exists():
+            errs.append("missing data/parlay_hist/%s.json" % d)
+            continue
+        o = json.loads(p.read_text())
+        if o.get("date") != d:
+            errs.append("parlay_hist/%s.json date 字段不符" % d)
+        if sorted((o.get("ch") or {}).keys()) != ["bd", "hg", "hk", "jz"]:
+            errs.append("parlay_hist/%s.json ch 键不全" % d)
     for f in FRONT:
         txt = (out / f).read_text(errors="ignore")
         if "/data/data/com.termux" in txt or "/home/" in txt:
@@ -94,9 +114,16 @@ def build(v2_path: Path, out: Path, today: str | None = None) -> dict:
     (out / "data" / "v2_boot.json").write_text(dump(build_boot(doc, today)), encoding="utf-8")
     (out / "data" / "v2_stamp.json").write_text(
         dump({"v": sha12(raw)}), encoding="utf-8")
+    hist = parlay_hist_files(doc.get("parlay_view"),
+                             (doc.get("meta") or {}).get("generated"))
+    hd = out / "data" / "parlay_hist"
+    hd.mkdir(parents=True, exist_ok=True)
+    for d, obj in hist.items():
+        (hd / ("%s.json" % d)).write_text(dump(obj), encoding="utf-8")
     return {"out": str(out), "count": (doc.get("meta") or {}).get("count"),
             "v2_sha": sha12(raw),
             "boot_count": len(json.loads((out / "data" / "v2_boot.json").read_text())["matches"]),
+            "parlay_hist": sorted(hist),
             "files": sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file())}
 
 

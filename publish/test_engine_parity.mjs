@@ -32,7 +32,12 @@ export default {
         markets: {
           "1x2": { odds: i.odds },
           ou: { over: i.ou[0], under: i.ou[1], line: i.ou[2] },
-          ah: { handicap: i.ah }, bd: { handicap: i.bd }, jz: { handicap: i.jz },
+          ah: { handicap: i.ah }, jz: { handicap: i.jz },
+          bd: {
+            handicap: i.bd,
+            cur: i.bdcur == null ? null : { handicap: i.bdcur },
+            open: i.bdopen == null ? null : { handicap: i.bdopen },
+          },
         },
         form: { home_gd: i.hgd },
       };

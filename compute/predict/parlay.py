@@ -105,16 +105,17 @@ def leg_view(r):
 def by_channel(legs, sizes=(3, 4), cap=8, top=5, day=None):
     """按频道出票：每频道留概率最高的 cap 条腿，做 3串1/4串1，按联合覆盖排序取前 top 张。
 
-    票面只收**同一销售日**的腿（不传 day 就取腿里最新的一天）——
-    跨日混合的票在前端「销售日」口径下是错票。
+    票面只收**同一销售日**的腿——跨日混合的票在前端「销售日」口径下是错票。
+    不传 day 时**每频道各取自己最新的一天**：频道间销售日不同（北单腿常落在前一天，
+    hk/jz 有次日腿），用全局 max 会把某频道的腿整天滤空、误显示 0 腿。
     """
-    all_dates = [r.get("date") for r in legs if r.get("date")]
-    day = day or (max(all_dates) if all_dates else None)
     out = {}
     for ch in ("jz", "bd", "hg", "hk"):
-        ls = sorted([r for r in legs if r.get("channel") == ch and (day is None or r.get("date") == day)],
+        mine = [r.get("date") for r in legs if r.get("channel") == ch and r.get("date")]
+        d = day or (max(mine) if mine else None)
+        ls = sorted([r for r in legs if r.get("channel") == ch and (d is None or r.get("date") == d)],
                     key=lambda r: -float(r.get("prob") or 0))[:cap]
-        node = {"n_legs": len(ls), "date": day, "legs": [leg_view(r) for r in ls], "sizes": {}}
+        node = {"n_legs": len(ls), "date": d, "legs": [leg_view(r) for r in ls], "sizes": {}}
         for size in sizes:
             combos = []
             for combo in combinations(ls, size):

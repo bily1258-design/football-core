@@ -47,13 +47,18 @@ def slim(fact, pred):
     m, f = fact["markets"], fact.get("form") or {}
     o = (m.get("1x2") or {}).get("odds") or []
     ou = m.get("ou") or {}
+    bd = m.get("bd") or {}
     rec = {
         "fid": fact["fid"],
         "in": {
             "odds": o,
             "ou": [ou.get("over"), ou.get("under"), ou.get("line", 2.5)],
             "ah": (m.get("ah") or {}).get("handicap"),
-            "bd": (m.get("bd") or {}).get("handicap"),
+            "bd": bd.get("handicap"),
+            # 胜负过关(hg)用 bd.cur 半球盘；北单让球胜平负(bd)用 bd.open 整数盘
+            # —— 与 channels.py::_hc_cap 同一口径，缺字段 JS 侧无法复现。
+            "bdcur": (bd.get("cur") or {}).get("handicap"),
+            "bdopen": (bd.get("open") or {}).get("handicap"),
             "jz": (m.get("jz") or {}).get("handicap"),
             "hgd": f.get("home_gd"),
         },

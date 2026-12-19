@@ -63,10 +63,25 @@ export function chTg(fact, ctx) {
   };
 }
 
+// 令球盘口取值：与 compute/predict/channels.py::_hc_cap 一一对应。
+// hg（胜负过关）读 markets.bd.cur.handicap —— 半球盘水位；
+// bd（北单让球胜平负）读 markets.bd.open.handicap，兜底才用 flat handicap 且须为整数。
+function hcCap(key, mk) {
+  mk = mk || {};
+  if (key === "bd") {
+    const op = mk.open || {};
+    if (op.handicap != null) return Number(op.handicap);
+    if (mk.handicap == null) return null;
+    const h = Number(mk.handicap);
+    return Math.abs(h - Math.round(h)) < 1e-9 ? h : null;
+  }
+  return mk.handicap == null ? null : Number(mk.handicap);
+}
+
 export function chHg(fact, ctx) {
-  const ah = ((fact && fact.markets) || {}).ah || {};
-  if (ah.handicap == null) return { channel: "hg", status: "skip", reason: "no asian handicap" };
-  const hcap = Number(ah.handicap);
+  const bd = ((fact && fact.markets) || {}).bd || {};
+  const hcap = hcCap("hg", bd.cur || {});
+  if (hcap == null) return { channel: "hg", status: "skip", reason: "no bd cur (胜负过关) handicap" };
   const [w, l] = handicap2way(ctx.lh, ctx.la, hcap);
   const p2 = calibrateTri([w, l], "hg");
   const idx = p2[0] >= p2[1] ? 0 : 1;
@@ -85,8 +100,8 @@ export function chHg(fact, ctx) {
 
 function handicapChannel(ch, fact, ctx, key) {
   const mk = ((fact && fact.markets) || {})[key] || {};
-  if (mk.handicap == null) return { channel: ch, status: "skip", reason: `no ${key} handicap` };
-  const hcap = Number(mk.handicap);
+  const hcap = hcCap(key, mk);
+  if (hcap == null) return { channel: ch, status: "skip", reason: `no ${key} handicap` };
   const p3raw = handicap3way(ctx.lh, ctx.la, hcap);
   const p3 = calibrateTri(p3raw, ch);
   const idx = argmax3(p3);

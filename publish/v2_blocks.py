@@ -159,11 +159,13 @@ def star_rule(rules, pred_doc):
     def tbl(ch):
         t = st.get(ch) or {}
         rows = t.get("table") or []
+        cap = t.get("star_cap")
+        sfx = ("（星级封顶 ★%d）" % int(cap)) if cap else ""
         if rows:
-            return " ".join("%s→★%d" % (r[0], r[1]) for r in rows)
+            return " ".join("%s→★%d" % (r[0], r[1]) for r in rows) + sfx
         if t.get("quantiles"):
-            return "分位 %s（fallback %s）" % (t["quantiles"], t.get("fallback_cuts"))
-        return "—"
+            return "分位 %s（fallback %s）%s" % (t["quantiles"], t.get("fallback_cuts"), sfx)
+        return "—" + sfx
 
     pf = rules.get("p_floor") or {}
     adj = rules.get("adjust") or {}
@@ -233,7 +235,7 @@ def parlay_view(pred_doc, parlay_doc, rules):
                            "tickets": tickets}
         top = (sizes.get("3", {}).get("tickets") or [None])[0]
         nodes[ch] = {
-            "label": LABELS[ch][0], "date": base_date,
+            "label": LABELS[ch][0], "date": (v.get("date") or base_date),
             "legs": len(legs), "legs5": sum(1 for l in legs if float(l.get("p") or 0) >= 0.55),
             "tier": None, "gate_p": None, "gate_base_p": None, "gate_n": None,
             "relaxed": False, "min_p": min_p.get(ch),
@@ -248,6 +250,37 @@ def parlay_view(pred_doc, parlay_doc, rules):
             "legs_ok": (parlay_doc or {}).get("n_legs"), "ch": nodes,
             "note": "票面由 compute/predict/parlay.py::by_channel 出，publish 只做形状映射；"
                     "返奖率/门槛/复盘无新仓口径 → null"}
+
+
+def parlay_hist_files(view_doc, generated_at):
+    """按销售日切出「该日票面」文件，供前端 data/parlay_hist/<date>.json 回看。
+
+    只搬运不重算：parlay_view.ch 每个频道节点带自己的销售日 date，归到它那天；
+    该日其余频道给空节点（形状与 parlay_view.ch 一致，前端 ch 是整体替换）。
+    """
+    nodes = (view_doc or {}).get("ch") or {}
+    dates = sorted({(n or {}).get("date") for n in nodes.values() if (n or {}).get("date")})
+    out = {}
+    for d in dates:
+        chs = {}
+        for ch in PARLAY_CH:
+            n = nodes.get(ch) or {}
+            chs[ch] = n if n.get("date") == d else _empty_ch_node(ch, d, n)
+        out[d] = {"date": d, "generated_at": generated_at or "", "sales_cutoff": None,
+                  "base_total": None, "base_pending": None, "ch": chs}
+    return out
+
+
+def _empty_ch_node(ch, d, src=None):
+    """该频道该销售日无可成票腿的空节点（展示用，腿数为 0）。"""
+    s = src or {}
+    sizes = {k: {"size": int(k), "n": 0, "legs": 0, "first_cover": None, "first_bonus": None,
+                 "one_shot": None, "win": None, "loss": None, "pend": 0, "tickets": []}
+             for k in ("3", "4")}
+    return {"label": s.get("label") or LABELS[ch][0], "date": d, "legs": 0, "legs5": 0,
+            "tier": None, "gate_p": s.get("gate_p"), "gate_base_p": s.get("gate_base_p"),
+            "gate_n": None, "relaxed": False, "min_p": s.get("min_p"), "sizes": sizes,
+            "top5": None, "live": False, "pending": None}
 
 
 # ── 6. today：当日命中与最高星清单 ───────────────────────────────────────

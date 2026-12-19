@@ -10,7 +10,7 @@ export function calibrateTri(p3, channel) {
   return q.map((x) => x / s);
 }
 
-export function starOf(channel, prob, poolProbs = null) {
+export function starOfRaw(channel, prob, poolProbs = null) {
   const cfg = cfgGet("stars." + channel, null);
   if (!cfg) return 1;
   const kind = cfg.type;
@@ -44,6 +44,13 @@ export function starOf(channel, prob, poolProbs = null) {
     return floor;
   }
   throw new Error("unknown star type: " + kind);
+}
+
+// 频道星级封顶（rules.yaml stars.<ch>.star_cap）：口径与 channels.py 外层 star_of 一致。
+export function starOf(channel, prob, poolProbs = null) {
+  const st = starOfRaw(channel, prob, poolProbs);
+  const cap = cfgGet("stars." + channel + ".star_cap", null);
+  return cap === null || cap === undefined ? st : Math.min(st, Number(cap));
 }
 
 export function applyAdjust(stars, { directionDivergence = false, deepHandicapFavorite = false, handicap = null } = {}) {
