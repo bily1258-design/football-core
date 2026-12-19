@@ -169,14 +169,19 @@ def _enrich_live(facts):
         jcp = jcpage.fetch(with_odds=True, workers=4)
         jrows = [r for r in jcpage.as_rows(jcp) if (r.get("date") or "") >= st["floor_date"]]
         jz_by = {}
+        jz_od_by = {}
         for r in jcp:
             try:
                 if r.get("handicap"):
                     jz_by[str(r["fid"])] = float(r["handicap"])
             except (TypeError, ValueError):
-                continue
+                pass
+            # 竞彩官方 0 盘胜平负赔率（titan 竞彩页，按 fid 精确对齐）
+            o = [r.get("odds_win"), r.get("odds_draw"), r.get("odds_loss")]
+            if all(isinstance(x, (int, float)) and x > 1.0 for x in o):
+                jz_od_by[str(r["fid"])] = [float(x) for x in o]
         by_fid = {str(f.get("fid")): f for f in facts if (f.get("date") or "") >= st["floor_date"]}
-        jn_fill = 0
+        jn_fill = jod_fill = 0
         for r in jrows:
             f = by_fid.get(str(r["fid"]))
             if not f:
@@ -187,8 +192,16 @@ def _enrich_live(facts):
                 jn_fill += 1
             h = jz_by.get(str(r["fid"]))
             mk = f.setdefault("markets", {})
-            if h is not None and not mk.get("jz"):
-                mk["jz"] = {"handicap": normalize.canon_handicap(h), "handicap_raw": h}
+            cur = dict(mk.get("jz") or {})
+            if h is not None and cur.get("handicap") is None:
+                cur.update({"handicap": normalize.canon_handicap(h), "handicap_raw": h})
+            od = jz_od_by.get(str(r["fid"]))
+            if od and not cur.get("odds"):
+                cur["odds"] = od
+                cur["odds_src"] = "titan_jcpage"
+                jod_fill += 1
+            if cur:
+                mk["jz"] = cur
         lacks = [r for r in jrows if str(r["fid"]) not in by_fid
                  and r.get("jingcai_no") and r.get("odds_win")]
         nf = (normalize.normalize_results({"source": "jcpage", "matches": lacks},
@@ -197,7 +210,7 @@ def _enrich_live(facts):
             x["src"] = "jcpage"
         facts.extend(nf)
         rec.extend(nf)
-        st["jcpage"] = {"rows": len(jrows), "jn_fill": jn_fill, "added": len(nf),
+        st["jcpage"] = {"rows": len(jrows), "jn_fill": jn_fill, "jod_fill": jod_fill, "added": len(nf),
                         "jz": sum(1 for f in facts if "jz" in (f.get("markets") or {}))}
     except Exception as e:
         st["jcpage_err"] = f"{type(e).__name__}: {e}"
@@ -256,6 +269,8 @@ def _enrich_live(facts):
         for d in sorted({f.get("date") for f in rec if f.get("date")}):
             sub = [f for f in rec if f.get("date") == d]
             st.setdefault("jz", {})[d] = odds500.attach_ah(sub, odds500.fetch_window(d))
+        st["jz_off"] = odds500.attach_jz_official(
+            rec, sorted({str(f.get("date")) for f in rec if f.get("date")}))
     except Exception as e:
         st["jz_err"] = f"{type(e).__name__}: {e}"
     return st

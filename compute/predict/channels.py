@@ -41,6 +41,9 @@ def display(fact):
         "bn": ids.get("beidan_no") or "",
         "jn": ids.get("jingcai_no") or "",
         "od": (m.get("1x2") or {}).get("odds") or [],
+        # 竞彩官方赔率：jod=0 盘胜平负 [胜,平,负]；jrd=让球胜平负（对应 markets.jz.handicap）
+        "jod": (m.get("jz") or {}).get("odds") or [],
+        "jrd": (m.get("jz") or {}).get("odds_rq") or [],
         "ah": {"t": fmt.handicap_body(hcap) if hcap is not None else "", "w": ah.get("home_water")},
     }
 
@@ -57,10 +60,20 @@ def base_engine(fact):
     src = "over_under" if total_target else "fallback"
     lam = lambda_solver.solve(p[0], p[1], p[2], total_target=total_target, total_source=src)
     lh, la = lam["lh"], lam["la"]
+    # 2026-12-19 对齐旧仓 engine_alt.build_lambdas：主客双向 + 场均净胜球截断 ±2.0
     f = fact.get("form") or {}
-    w = float(CFG.adjust.form_lh_weight)
+    wl = float(CFG.adjust.form_lh_weight)
+    wa = float(CFG.adjust.get("form_la_weight", wl))
+    clip = float(CFG.adjust.get("form_clip", 0) or 0)
+
+    def _cf(v):
+        x = float(v)
+        return max(-clip, min(clip, x)) if clip > 0 else x
+
     if f.get("home_gd") is not None:
-        lh = max(0.15, lh + w * float(f["home_gd"]))
+        lh = max(0.15, lh + wl * _cf(f["home_gd"]))
+    if f.get("away_gd") is not None:
+        la = max(0.15, la + wa * _cf(f["away_gd"]))
     return {
         "devig": p, "devig_method": method, "devig_k": k,
         "lam": lam, "lh": lh, "la": la,

@@ -14,7 +14,8 @@ const num = v => (v == null || isNaN(v)) ? '—' : Number(v).toFixed(2);
 /* 让球数：主队视角，正数=主队受让、负数=主队让球（后端 hg.h/bd.h/jz.hcp.h 同口径）。
    2026-12-09 用户要求「加一个让球数」：卡片上要能直接看到本频道押的是哪条让球线，
    不前端换算，只把后端给的数值签名后展示。 */
-const hcTxt = v => (v == null || isNaN(v)) ? '' : (Number(v) > 0 ? '+' : '') + (Number(v) % 1 === 0 ? Number(v).toFixed(0) : String(Number(v)));
+/* 2026-12-19 盘口符号对齐官方口径：内部「主让为正」→ 展示取负（主让 1 球显示 -1）；数据层不变 */
+const hcTxt = v => { if (v == null || isNaN(v)) return ''; const n = -Number(v); return (n > 0 ? '+' : '') + (n % 1 === 0 ? n.toFixed(0) : String(n)); };
 const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 const CH = {
@@ -197,7 +198,7 @@ function scoreHTML(r) {
   return p ? `<span class="score tabular">${p[0]}<span class="sep">:</span>${p[1]}</span>` : '<span class="score pre">vs</span>';
 }
 function dispTime(t) { const s = String(t == null ? '' : t).trim(); return /^\d{1,2}:\d{2}$/.test(s) ? s : '—'; }
-function sgnHcap(v) { const n = Number(v); if (v == null || v === '' || !isFinite(n)) return String(v == null ? '' : v); return n > 0 ? '+' + n : '' + n; }
+function sgnHcap(v) { const n = -Number(v); if (v == null || v === '' || !isFinite(Number(v))) return String(v == null ? '' : v); return n > 0 ? '+' + n : '' + n; }
 function triBar(parts) {
   const bar = parts.map((p, i) => `<i class="p${i + 1}" style="flex-basis:${p.v}%" title="${esc(p.label)} ${p.v}%">${p.v >= 14 ? p.v + '%' : ''}</i>`).join('');
   const leg = parts.map((p, i) => `<span class="l${i + 1}"><b>${esc(p.label)}</b> ${p.v}%</span>`).join('');
@@ -476,10 +477,15 @@ function probBlocks(r) {
   if (ch === 'jz') {
     const hc = b.hcp || {};
     /* 2026-12-11 用户要求去噪：竞足只留标题与概率条，「LGBM 头部差 …」「亚盘…整数化 → 泊松三向」不显示 */
+    /* 2026-12-19 竞彩官方赔率（后端 markets.jz.odds/odds_rq）：标题右侧标注，缺则留空 */
+    const fmtOd = a => {
+      const v = (a || []).map(Number).filter(x => x > 1);
+      return v.length === 3 ? '竞彩官方 ' + v.map(x => x.toFixed(2)).join(' / ') : '';
+    };
     const sv = (hc.p && hc.p.length === 3)
-      ? triBlock('让球胜平负（' + hcTxt(hc.h) + '）', '', hc.p, ['让胜', '让平', '让负'])
+      ? triBlock('让球胜平负（' + hcTxt(hc.h) + '）', fmtOd(b.jrd), hc.p, ['让胜', '让平', '让负'])
       : '';
-    return triBlock('竞足胜平负', '', b.p3 || [], ['主胜', '平', '客胜']) + sv;
+    return triBlock('竞足胜平负', fmtOd(b.jod), b.p3 || [], ['主胜', '平', '客胜']) + sv;
   }
   return triBlock('竞足三向', '', b.p3 || [], ['主胜', '平', '客胜']);
 }

@@ -134,11 +134,25 @@ def fetch_jczq_page(date: str | None = None) -> list:
         a = dict(re.findall(r'data-([a-z]+)="([^"]*)"', tr))
         cm = re.search(r"周[一二三四五六日]\d{3}", tr)
         sc = re.search(r'class="score"[^>]*>(\d+):(\d+)<', tr)
+        # 竞彩官方赔率单元格：data-type=nspf(0 盘胜平负) / spf(让球胜平负)，
+        # data-value: 3=主胜 1=平 0=客胜 → 统一成 [win, draw, loss]
+        _od = {"nspf": {}, "spf": {}}
+        for typ, val, sp in re.findall(
+                r'data-type="(nspf|spf)" data-value="(\d)" data-sp="([\d.]+)"', tr):
+            try:
+                _od[typ][val] = float(sp)
+            except ValueError:
+                continue
+        od0 = ([_od["nspf"].get(k) for k in ("3", "1", "0")]
+               if len(_od["nspf"]) == 3 else [])
+        odr = ([_od["spf"].get(k) for k in ("3", "1", "0")]
+               if len(_od["spf"]) == 3 else [])
         rows.append({"code": cm.group(0) if cm else a.get("matchnum", ""),
                      "info_id": a.get("infomatchid", ""), "fid": a.get("fixtureid", ""),
                      "home": a.get("homesxname", ""), "away": a.get("awaysxname", ""),
                      "date": a.get("matchdate", ""), "time": a.get("matchtime", ""),
                      "hcp": a.get("rangqiu", ""), "league": a.get("simpleleague", ""),
+                     "odds0": od0, "odds_rq": odr,
                      "score": f"{sc.group(1)}-{sc.group(2)}" if sc else ""})
     return rows
 
@@ -239,6 +253,55 @@ def fetch_window(date, span=1) -> list:
     return out
 
 
+def attach_jz_official(facts: list, dates=()) -> dict:
+    """竞彩官方赔率入库：markets.jz.odds=0 盘胜平负(nspf)、markets.jz.odds_rq=让球胜平负(spf)。
+
+    数据源=trade.500.com/jczq 页（fetch_jczq_page 已解析出 data-type nspf/spf 三档 sp）。
+    该页按「销售日」分组且只挂在售场次，故对每个目标日 + 无参默认页都取一次再合并去重；
+    只在 markets.jz 缺赔率时补（已有 titan_jcpage 值的场次不覆盖），对齐键同 attach_ah。
+    """
+    rows, seen = [], set()
+    for d in [None, *sorted({str(x) for x in dates if x})]:
+        try:
+            rs = fetch_jczq_page(d)
+        except Exception:
+            continue
+        for r in rs:
+            k = (r.get("code"), r.get("home"), r.get("time"))
+            if k in seen:
+                continue
+            seen.add(k)
+            rows.append(r)
+    by_fid = {str(r["fid"]): r for r in rows if r.get("fid")}
+    by_code = {(str(r.get("date") or ""), str(r.get("code") or "")): r
+               for r in rows if r.get("code")}
+    by_name = _name_idx(rows)
+    filled = rq_filled = conflict = miss = 0
+    for f in facts:
+        r, _how = _lookup_row(f, by_fid, by_code, by_name)
+        if not r:
+            miss += 1
+            continue
+        cur = dict((f.get("markets") or {}).get("jz") or {})
+        o0, orq = r.get("odds0") or [], r.get("odds_rq") or []
+        if o0:
+            if cur.get("odds"):
+                if max(abs(a - b) for a, b in zip(cur["odds"], o0)) > 1e-6:
+                    conflict += 1
+            else:
+                cur["odds"] = [float(x) for x in o0]
+                cur["odds_src"] = "500_nspf"
+                filled += 1
+        if orq and not cur.get("odds_rq"):
+            cur["odds_rq"] = [float(x) for x in orq]
+            cur["odds_rq_src"] = "500_spf"
+            rq_filled += 1
+        if cur:
+            f.setdefault("markets", {})["jz"] = cur
+    return {"rows": len(rows), "facts": len(facts), "missed": miss,
+            "odds": filled, "odds_rq": rq_filled, "conflict": conflict}
+
+
 def attach_ah(facts: list, rows: list) -> dict:
     """把 500 亚盘挂到 facts 的 markets.ah。
 
@@ -280,27 +343,40 @@ def attach_ah(facts: list, rows: list) -> dict:
         filled += 1
     # 竞彩让球盘（markets.jz）：同一批对齐行上的 data-rangqiu（原生「主让为负」→ 取负翻转）
     # 只有当日/在售场次拿得到 → jz 频道覆盖率靠日更累积，不进历史回填
-    jz_filled = jz_conflict = 0
+    # 同一批行上还带竞彩官方赔率：odds0=0 盘胜平负(nspf)、odds_rq=让球胜平负(spf)
+    jz_filled = jz_conflict = jz_odds = 0
     for f in facts:
         r, _how = _lookup_row(f, by_fid, by_code, by_name)
         if not r:
             continue
+        mk = f.setdefault("markets", {})
+        cur = dict(mk.get("jz") or {})
         raw = (r.get("hcp") or "").strip()
         try:
             hc = -float(raw)
         except (TypeError, ValueError):
-            continue
-        mk = f.setdefault("markets", {})
-        cur = mk.get("jz")
-        if cur and cur.get("handicap") is not None:
-            if abs(cur["handicap"] - hc) > 1e-9:
-                jz_conflict += 1
-            continue
-        mk["jz"] = {"handicap": hc, "handicap_raw": raw, "src": "500_jczq_rangqiu"}
-        jz_filled += 1
+            hc = None
+        if hc is not None:
+            if cur.get("handicap") is not None:
+                if abs(cur["handicap"] - hc) > 1e-9:
+                    jz_conflict += 1
+            else:
+                cur.update({"handicap": hc, "handicap_raw": raw, "src": "500_jczq_rangqiu"})
+                jz_filled += 1
+        o0 = r.get("odds0") or []
+        orq = r.get("odds_rq") or []
+        if o0 and not cur.get("odds"):
+            cur["odds"] = [float(x) for x in o0]
+            cur["odds_src"] = "500_nspf"
+            jz_odds += 1
+        if orq and not cur.get("odds_rq"):
+            cur["odds_rq"] = [float(x) for x in orq]
+            cur["odds_rq_src"] = "500_spf"
+        if cur:
+            mk["jz"] = cur
     return {"rows": len(rows), "facts": len(facts), "matched": hit, "missed": miss,
             "filled": filled, "conflict": conflict, "by_code": by_code_hit,
-            "by_name": by_name_hit,
+            "by_name": by_name_hit, "jz_odds": jz_odds,
             "jz_filled": jz_filled, "jz_conflict": jz_conflict}
 
 

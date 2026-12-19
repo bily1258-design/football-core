@@ -102,6 +102,9 @@ def _jz(rec, mk, pred, pp):
         "h": int(h) if h is not None and float(h).is_integer() else h,
         "alt_adj": 0, "hit": None, "p3": p3,
         "d3": ["让胜", "让平", "让负"], "hcp": hcp, "o": o,
+        # 竞彩官方赔率（缺则空数组，前端不显示）：jod=0 盘胜平负、jrd=让球胜平负
+        "jod": mk.get("jod") or [],
+        "jrd": mk.get("jrd") or [],
         "watch": 1 if rec.get("gap_watch") else 0,
     }
 
@@ -173,7 +176,7 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
         if chs.get("hk"):
             m["hk"] = _hk(chs["hk"], od)
         if chs.get("jz"):
-            m["jz"] = _jz(chs["jz"], {}, pred, pp)
+            m["jz"] = _jz(chs["jz"], disp, pred, pp)
         if chs.get("tg"):
             m["tg"] = _tg(chs["tg"])
         out.append(m)

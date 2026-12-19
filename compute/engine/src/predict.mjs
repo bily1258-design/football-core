@@ -21,8 +21,16 @@ export function baseEngine(fact) {
   const lam = solve(p[0], p[1], p[2], totalTarget, src);
   let lh = lam.lh, la = lam.la;
   const f = (fact && fact.form) || {};
-  const w = Number(cfgGet("adjust.form_lh_weight", 0));
-  if (f.home_gd != null) lh = Math.max(0.15, lh + w * Number(f.home_gd));
+  /* 2026-12-19 对齐旧仓 engine_alt.build_lambdas：主客双向 + 场均净胜球截断 ±2.0 */
+  const wl = Number(cfgGet("adjust.form_lh_weight", 0));
+  const wa = Number(cfgGet("adjust.form_la_weight", wl));
+  const clip = Number(cfgGet("adjust.form_clip", 0));
+  const cf = (v) => {
+    const x = Number(v);
+    return clip > 0 ? Math.max(-clip, Math.min(clip, x)) : x;
+  };
+  if (f.home_gd != null) lh = Math.max(0.15, lh + wl * cf(f.home_gd));
+  if (f.away_gd != null) la = Math.max(0.15, la + wa * cf(f.away_gd));
   const p3 = tri(lh, la);
   let marketFav = 0;
   for (let i = 1; i < 3; i++) if (p[i] > p[marketFav]) marketFav = i;

@@ -61,6 +61,7 @@ def slim(fact, pred):
             "bdopen": (bd.get("open") or {}).get("handicap"),
             "jz": (m.get("jz") or {}).get("handicap"),
             "hgd": f.get("home_gd"),
+            "agd": f.get("away_gd"),
         },
     }
     e = pred.get("engine", {})

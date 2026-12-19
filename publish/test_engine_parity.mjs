@@ -39,7 +39,7 @@ export default {
             open: i.bdopen == null ? null : { handicap: i.bdopen },
           },
         },
-        form: { home_gd: i.hgd },
+        form: { home_gd: i.hgd, away_gd: i.agd },
       };
       const got = E.predictFact(fact);
       if (got.engine.status !== "ok") { failures.push(`${rec.fid} engine skip`); continue; }

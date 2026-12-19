@@ -1,7 +1,7 @@
 # config/lambda.yaml — λ 口径唯一来源
 # 变更必须改 version（语义化），manifest.json 会写入三个 config 的 sha256 + version
-version: "2.0.0"
-updated: "2026-12-17"
+version: "2.1.0"
+updated: "2026-12-19"
 
 # 去水（欧赔 → 概率）
 dewater:
@@ -33,7 +33,11 @@ poisson:
 
 # 形态 / 交锋修正（保留在 λ 合成阶段，不参与反解）
 adjust:
-  form_lh_weight: 0.22    # lh += 0.22 * home_form_gd（旧口径保留）
+  # 2026-12-19 对齐旧仓 engine_alt.build_lambdas：主客双向 + 场均净胜球截断 ±2.0
+  # lh += 0.22 * clip(home_form_gd, ±2.0) ; la += 0.22 * clip(away_form_gd, ±2.0)
+  form_lh_weight: 0.22
+  form_la_weight: 0.22
+  form_clip: 2.0
   h2h_scale: 0.0          # 120 天侧验未见增益，默认 0
 
 # ── 旧基线复现（不进生产）：仅用于 diff 回放，method 切换时作对照
