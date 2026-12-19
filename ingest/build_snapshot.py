@@ -302,11 +302,23 @@ def build(since=None, until=None, force=False, write_db=True, source="legacy", e
     # 少了这几个，换成 --source net 的日更会一夜之间丢掉 hk/jz 覆盖（开赛后 500/HKJC 撤盘，补不回来）。
     en_st = _enrich_live(kept) if enrich else None
 
+    # net 路径的历史日走 500 完场页（**500 fid 空间**），而存量快照是 titan fid 空间：
+    # 把历史日放进 kept / 覆写历史快照 = 同一场两个 fid 同时入库（跨日双计、命中率虚高）。
+    # 所以 net 只写「今天及以后」；历史日的比分走 ingest/backfill_scores.py（titan 完场页，同 fid 空间，只 UPDATE）。
+    if source == "net":
+        from datetime import date as _today_d
+        _t = _today_d.today().isoformat()
+        kept = [f for f in kept if (f.get("date") or "") >= _t]
+        facts = [f for f in facts if (f.get("date") or "") >= _t]
+
     by_date = OrderedDict()
     for f in kept:
         by_date.setdefault(f.get("date"), []).append(f)
     # 在售日（>= floor_date）允许覆写：enrich 走真联网、内容非确定；历史日一律不可变
     floor = (en_st or {}).get("floor_date") or "9999-99-99"
+    if source == "net":
+        from datetime import date as _today_d2
+        floor = max(floor, _today_d2.today().isoformat())
     snaps = [writer.write_snapshot(d, rows, watermark=wm,
                                    force=force or (en_st is not None and d >= floor))
              for d, rows in by_date.items()]
