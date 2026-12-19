@@ -261,6 +261,16 @@ def _enrich_live(facts):
     return st
 
 
+def net_keep_dates(rows, today):
+    """net 源只留 date >= today 的行。
+
+    历史日 net 走 500 完场页（500 fid 空间），存量快照是 titan fid 空间；把历史日
+    混进来 = 同一场两个 fid 同时入库（跨日双计、命中率虚高）。历史日比分改由
+    ingest/backfill_scores.py 走 titan 完场页只 UPDATE score（同 fid 空间）。
+    """
+    return [f for f in rows if (f.get("date") or "") >= today]
+
+
 def build(since=None, until=None, force=False, write_db=True, source="legacy", enrich=False):
     net_stats = []
     if source == "net":
@@ -285,6 +295,11 @@ def build(since=None, until=None, force=False, write_db=True, source="legacy", e
         st_form = formmod.attach_form(facts, tl)
         net_stats.append({"form": st_form})
         n_all = len(facts)
+        # net 没有旧仓 results.json 那种 last_build 水位戳：用本次重建日 + 抓取时刻自造
+        # （缺它 → manifest.ingest.watermark=None → 出单 provenance 五项不齐，门槛 8 红）
+        from datetime import datetime as _dt
+        wm = {"source": "net", "built_at": _dt.now().strftime("%Y-%m-%d %H:%M:%S"),
+              "dates": rebuilt, "total_matches": n_all, "scope": "rebuilt_dates"}
     else:
         res = LB.read_results()
         bd = normalize.bd_handicaps(LB.read_bjdc_pool())
@@ -308,8 +323,8 @@ def build(since=None, until=None, force=False, write_db=True, source="legacy", e
     if source == "net":
         from datetime import date as _today_d
         _t = _today_d.today().isoformat()
-        kept = [f for f in kept if (f.get("date") or "") >= _t]
-        facts = [f for f in facts if (f.get("date") or "") >= _t]
+        kept = net_keep_dates(kept, _t)
+        facts = net_keep_dates(facts, _t)
 
     by_date = OrderedDict()
     for f in kept:
