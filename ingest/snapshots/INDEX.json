@@ -1707,8 +1707,8 @@
   },
   "2026-12-19": {
    "file": "matches_20261219.json",
-   "sha256": "f4f135a35e8955c2eb2765c065eefddb207fa70e33ba2ecfc79ae9095f6c8311",
-   "n": 49,
+   "sha256": "9816959245916ff5416c34d46bffce7501939e8ffcc2bf763724639e3cced585",
+   "n": 50,
    "watermark": {
     "results_generated_at": "2026-12-18 16:34:20",
     "latest_match_time": "2026-12-19 12:00",
@@ -1718,8 +1718,8 @@
   },
   "2026-12-20": {
    "file": "matches_20261220.json",
-   "sha256": "d6ca102c13ae2d110d3a42416783f048f74f67e8a9bbab6cbff640a4d0477242",
-   "n": 14,
+   "sha256": "4dc8d1a1fcbc5e5a84f86d2e36c0fbe4e0662ad316aa225bd993d1d0b824c026",
+   "n": 16,
    "watermark": {
     "results_generated_at": "2026-12-18 16:34:20",
     "latest_match_time": "2026-12-19 12:00",
@@ -1729,14 +1729,25 @@
   },
   "2026-12-21": {
    "file": "matches_20261221.json",
-   "sha256": "5017d3829e28a84d3caeffc9e1ab49c6f2e22484fb5cebfb43eebfaeae8b6791",
-   "n": 3,
+   "sha256": "c3e53e571b9be49edaaa561ef584da8aef187fc63b14932a8a7e943fe798def2",
+   "n": 5,
    "watermark": {
     "results_generated_at": "2026-12-18 16:34:20",
     "latest_match_time": "2026-12-19 12:00",
     "total_matches": 10820
    },
    "written_at": "2026-12-18 23:06:06"
+  },
+  "2026-12-22": {
+   "file": "matches_20261222.json",
+   "sha256": "82a4b25074d2d8fa8da384f4a74b78f746a1f81d93c6cd2c78d313b7eafaea4f",
+   "n": 3,
+   "watermark": {
+    "results_generated_at": "2026-12-18 16:34:20",
+    "latest_match_time": "2026-12-19 12:00",
+    "total_matches": 10820
+   },
+   "written_at": "2026-12-19 11:13:36"
   }
  },
  "superseded": [
@@ -2899,6 +2910,41 @@
    "date": "2026-12-21",
    "sha256": "e7d2e1b831b853612ba9e7783b23c2a44f5d3d61197519b60cf2b820d8dac9ff",
    "at": "2026-12-19 00:34:09"
+  },
+  {
+   "date": "2026-12-19",
+   "sha256": "f4f135a35e8955c2eb2765c065eefddb207fa70e33ba2ecfc79ae9095f6c8311",
+   "at": "2026-12-19 11:13:36"
+  },
+  {
+   "date": "2026-12-20",
+   "sha256": "d6ca102c13ae2d110d3a42416783f048f74f67e8a9bbab6cbff640a4d0477242",
+   "at": "2026-12-19 11:13:36"
+  },
+  {
+   "date": "2026-12-21",
+   "sha256": "5017d3829e28a84d3caeffc9e1ab49c6f2e22484fb5cebfb43eebfaeae8b6791",
+   "at": "2026-12-19 11:13:36"
+  },
+  {
+   "date": "2026-12-19",
+   "sha256": "9b34dcfeb6a2de65c3792e035387c4aef24e48a629ed28c104a032fcaefcb2a5",
+   "at": "2026-12-19 11:14:48"
+  },
+  {
+   "date": "2026-12-20",
+   "sha256": "4a365dff34a700cb4873e58ddcd1b99b46cd001bc5bea9737eebd488a34f77af",
+   "at": "2026-12-19 11:14:48"
+  },
+  {
+   "date": "2026-12-21",
+   "sha256": "230fbd45a2d422282c960908de20040b91702eb2d40cd8924a3c122a58a4a53e",
+   "at": "2026-12-19 11:14:48"
+  },
+  {
+   "date": "2026-12-22",
+   "sha256": "b059453d14f33147e93c962fd5bb05dc7452b7e565509a5615f7c96c1cc5e3de",
+   "at": "2026-12-19 11:14:48"
   }
  ]
 }

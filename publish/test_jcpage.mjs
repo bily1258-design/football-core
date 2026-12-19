@@ -79,6 +79,9 @@ ar = J.as_rows(rows)
 R["as_rows_n"] = len(ar)
 R["as_rows_keys"] = sorted(ar[0].keys())
 R["as_rows_nodaterows"] = sum(1 for r in ar if not r.get("date"))
+# match_time 必须带日期（只有 HH:MM 会让 match_time[:10] 定比赛日的口径全落空）
+R["as_rows_mt"] = ar[0].get("match_time")
+R["as_rows_mt_day_ok"] = all((r.get("match_time") or "")[:10] == r.get("date") for r in ar)
 print(json.dumps(R, ensure_ascii=False))
 `;
 
@@ -117,6 +120,8 @@ eq(R.nokick_no, "周日001", "缺开赛时间仍有编号");
 eq(R.as_rows_n, 2, "as_rows 丢掉无 date 的行");
 eq(R.as_rows_nodaterows, 0, "as_rows 输出无空 date");
 eq(R.as_rows_keys, ["away_team", "date", "fid", "handicap", "home_team", "jingcai_no", "league", "match_time", "odds_draw", "odds_loss", "odds_win"], "as_rows 字段集与 zqdc 同构");
+eq(R.as_rows_mt, "2026-12-19 01:00", "match_time 带日期（不只 HH:MM）");
+eq(R.as_rows_mt_day_ok, true, "每行 match_time[:10] 都等于 date");
 
 const res = { passed, total, failures };
 if (passed === total) console.log(`  ${passed} 通过 / 0 失败`);

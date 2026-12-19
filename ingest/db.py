@@ -54,9 +54,10 @@ def load_facts(facts, run_meta=None, path=None):
     rid = _run_id(meta)
     n_new = 0
     n_sc = 0
+    n_mt = 0
     for f in facts:
         fid = str(f.get("fid"))
-        cur = c.execute("SELECT score FROM facts WHERE fid=?", (fid,))
+        cur = c.execute("SELECT score, match_time, date FROM facts WHERE fid=?", (fid,))
         row = cur.fetchone()
         if row:
             # 同一 fid 的盘口/基本面取首次入库那版（dedup 语义不变）；
@@ -66,6 +67,12 @@ def load_facts(facts, run_meta=None, path=None):
             if sc and not (row[0] or "").strip():
                 c.execute("UPDATE facts SET score=? WHERE fid=?", (sc, fid))
                 n_sc += 1
+            # match_time 同理要能补全：早期 jcpage 行只写 HH:MM（无日期），
+            # 会让 match_time[:10] 定比赛日/CLV 窗口全部筛不到这场。
+            mt = (f.get("match_time") or "").strip()
+            if mt and len(mt) > len(row[1] or "") and mt[:10] == (f.get("date") or ""):
+                c.execute("UPDATE facts SET match_time=?, date=? WHERE fid=?", (mt, f.get("date"), fid))
+                n_mt += 1
             continue
         c.execute("INSERT INTO facts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (str(f.get("fid")), f.get("date"), f.get("match_time"), f.get("league"),
@@ -88,7 +95,7 @@ def load_facts(facts, run_meta=None, path=None):
     n_facts = c.execute("SELECT COUNT(*) FROM facts").fetchone()[0]
     c.close()
     return {"run_id": rid, "inserted": n_new, "score_backfilled": n_sc,
-            "facts_total": n_facts, "db": str(path or DB)}
+            "match_time_filled": n_mt, "facts_total": n_facts, "db": str(path or DB)}
 
 
 def save_predictions(preds, run_id="cli", path=None):

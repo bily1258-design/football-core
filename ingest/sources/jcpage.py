@@ -105,8 +105,11 @@ def as_rows(rows) -> list:
     for r in rows:
         if not r.get("date"):
             continue
+        # match_time 必须是「日期+时间」全量：只写 HH:MM 会让下游按 match_time[:10] 定比赛日
+        # 的判断全部落空（date != match_time[:10] → 跨日双计、CLV/窗口筛不到这批场次）。
+        mt = (r["date"] + " " + r["time"]) if r.get("time") else r["date"]
         out.append({
-            "fid": r["fid"], "date": r["date"], "match_time": r.get("time") or "",
+            "fid": r["fid"], "date": r["date"], "match_time": mt,
             "home_team": r.get("home") or "", "away_team": r.get("away") or "",
             "league": r.get("league") or "",
             "jingcai_no": r.get("jingcai_no") or "",
