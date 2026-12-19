@@ -1,6 +1,6 @@
 # config/rules.yaml — 评星 / 同量 / 串关排除 / 观望锁 唯一来源
-version: "3.41.0"
-updated: "2026-12-19"
+version: "3.42.0"
+updated: "2026-12-20"
 
 # ── 概率温度校准（展示与评星口径 = 校准后概率）
 # 数值由 evaluate/backtest/fit_temperature.py 在 2026-07-12~12-17 已完赛样本上按 logloss 网格搜索标定
@@ -70,3 +70,7 @@ emit:
   value: true
   weight: false            # 历史 weight 仅凭证，不计战绩
   true_value_edge: 0.03
+
+# ── 展示窗口（唯一口径：compute 算多少天、publish 导出多少天、前端只看多少天）
+display:
+  history_days: 30         # 看板只展示近 30 天（含当天）；30 天前的场次不导出、不展示

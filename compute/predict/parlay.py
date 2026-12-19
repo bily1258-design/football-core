@@ -35,10 +35,16 @@ def leg_ok(rec) -> tuple[bool, str]:
     return True, ""
 
 
-def build_legs(preds):
-    """preds: pipeline 输出列表 → 可下腿（含排除原因统计）。"""
+def build_legs(preds, min_date=None):
+    """preds: pipeline 输出列表 → 可下腿（含排除原因统计）。
+
+    min_date：只收该销售日及以后的腿（预测窗口已放宽到近 30 天，
+    历史日只用于展示命中，不得再进组串）。
+    """
     legs, dropped = [], {}
     for p in preds:
+        if min_date and (p.get("date") or "") < str(min_date):
+            continue
         for ch, rec in (p.get("channels") or {}).items():
             r = dict(rec)
             r["fid"] = p.get("fid")

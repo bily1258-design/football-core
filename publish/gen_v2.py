@@ -136,7 +136,15 @@ def _main_pick(chs):
 
 
 def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
-    rows = pred_doc.get("predictions") or []
+    # 展示窗口唯一口径：config/rules.yaml 的 display.history_days（前端 meta.days 也读这里）。
+    # 锚点用 generated_at（同 run 内稳定）→ 导出可复算；早于窗口的场次不导出、不展示。
+    from compute.settings import history_days, history_since
+
+    days = history_days()
+    anchor = (pred_doc.get("generated_at") or "")[:10] or None
+    floor = history_since(anchor)
+    rows = [p for p in (pred_doc.get("predictions") or [])
+            if not (p.get("date") or "") or (p.get("date") or "") >= floor]
     out = []
     for r in rows:
         disp = r.get("display") or {}
@@ -188,6 +196,8 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
             "run_id": pred_doc.get("run_id"),
             "since": (pred_doc.get("window") or {}).get("since"),
             "until": (pred_doc.get("window") or {}).get("until"),
+            "days": days,
+            "since_shown": floor,
             "count": len(out),
             "src": "football-core dist/predictions.json (只读)",
             "versions": v,
@@ -199,6 +209,8 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
         sys.path.insert(0, str(ROOT))
     from publish import v2_blocks
     doc.update(v2_blocks.build(pred_doc, ledger, parlay_doc, rules))
+    # 前端 todayStr() 读 meta.today；与 today 块同源（口径只有一处）
+    doc["meta"]["today"] = ((doc.get("today") or {}).get("date")) or anchor
     return doc
 
 

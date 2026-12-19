@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -59,6 +60,20 @@ def load_config() -> Config:
 
 
 CFG = load_config()
+
+
+def history_days() -> int:
+    """看板展示窗口（天）。唯一口径：config/rules.yaml 的 display.history_days。"""
+    disp = CFG.get("display") or {}
+    return int(disp.get("history_days") or 30)
+
+
+def history_since(ref=None) -> str:
+    """以 ref（ISO 串 / date，缺省今天）为锚点回溯 history_days-1 天，返回窗口起点 ISO。"""
+    d = ref or date.today()
+    if isinstance(d, str):
+        d = date.fromisoformat(d[:10])
+    return (d - timedelta(days=history_days() - 1)).isoformat()
 
 
 def emit_flag(name: str, default: bool = False) -> bool:

@@ -76,6 +76,14 @@ def stage_ingest(m, since, until, source="legacy", enrich=False, livedetail=Fals
     return r
 
 
+def pred_window_since(since):
+    """展示窗口起点 = min(本次 since, 近 N 天起点)；N 唯一口径在 rules.yaml display.history_days。"""
+    from compute.settings import history_since
+
+    hs = history_since(since)
+    return min(since, hs) if since else hs
+
+
 def _snapshot_files(since, until):
     out = []
     for p in sorted((ROOT / "ingest" / "snapshots").glob("matches_*.json")):
@@ -87,20 +95,26 @@ def _snapshot_files(since, until):
     return out
 
 
-def stage_compute(m, since, until, channels):
+def stage_compute(m, since, until, channels, pred_since=None):
+    """pred_since：看板展示窗口起点（近 30 天，口径在 rules.yaml display.history_days）。
+
+    快照按 pred_since..until 全量读入算预测（历史日只读不可变快照、逐场用自身赔率，
+    无跨日信息 → 无前视偏差）；组串腿仍然只取 since 之后的场次，历史日不进球票。
+    """
     from compute.predict import parlay, pipeline
 
+    ps = pred_since or since
     facts = []
-    for p in _snapshot_files(since, until):
+    for p in _snapshot_files(ps, until):
         d = json.loads(p.read_text())
         facts.extend(d.get("facts") or d.get("rows") or [])
     t0 = time.time()
     preds = pipeline.run(facts, channels=tuple(channels))
-    legs, dropped = parlay.build_legs(preds)
+    legs, dropped = parlay.build_legs(preds, min_date=since)
     body = {
         "run_id": m["run_id"],
         "generated_at": m["created_at"],   # 同 run 内稳定 → 续跑与全链重跑逐字节一致
-        "window": {"since": since, "until": until},
+        "window": {"since": ps, "until": until, "leg_since": since},
         # 只落不改的版本号：engine_version 由 publish 侧算（内容即版本），
         # 若把它写进 compute 产物，续跑时 manifest 已多出该键 → 产物不可复现。
         "versions": {k: m["versions"].get(k) for k in
@@ -209,6 +223,8 @@ def main(argv=None):
     ap.add_argument("--since", default=None)
     ap.add_argument("--until", default=None)
     ap.add_argument("--channels", default="hk,tg,hg,bd,jz")
+    ap.add_argument("--pred-since", dest="pred_since", default=None,
+                    help="预测/展示窗口起点（缺省=近 display.history_days 天）")
     ap.add_argument("--resume", action="store_true", help="跳过 stage_ok 的阶段续跑")
     ap.add_argument("--verify", action="store_true", help="publish 阶段复算 sha 校验幂等")
     ap.add_argument("--from", dest="start", default="ingest",
@@ -246,7 +262,8 @@ def main(argv=None):
                 stage_ingest(m, a.since, a.until, source=a.source, enrich=a.enrich,
                              livedetail=a.livedetail or a.source == "net")
             elif st == "compute":
-                stage_compute(m, a.since, a.until, chans)
+                stage_compute(m, a.since, a.until, chans,
+                              pred_since=a.pred_since or pred_window_since(a.since))
             elif st == "publish":
                 stage_publish(m, verify=a.verify)
             else:

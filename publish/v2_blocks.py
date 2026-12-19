@@ -288,7 +288,10 @@ def today(pred_doc):
     fn = _settle()
     rows = pred_doc.get("predictions") or []
     dates = [p.get("date") for p in rows if p.get("date")]
-    day = max(dates) if dates else None
+    # 展示窗口放宽到近 30 天后, 最大日期可能是明天的未开赛场次 → 当日锚点取「不晚于今天」的最大日期
+    anchor = (pred_doc.get("generated_at") or "")[:10]
+    past = [d for d in dates if not anchor or d <= anchor]
+    day = max(past) if past else (max(dates) if dates else None)
     day_rows = [p for p in rows if p.get("date") == day]
     done = [p for p in day_rows if (p.get("display") or {}).get("sc")]
     by_ch = {}
