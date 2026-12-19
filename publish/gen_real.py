@@ -139,7 +139,20 @@ def build_v2() -> Path | None:
     if not pred.exists():
         return None
     import gen_v2
-    doc = gen_v2.build(json.loads(pred.read_text()))
+    ledger_p = ROOT / "evaluate" / "ledger" / "ledger.json"
+    parlay_p = DIST / "parlay.json"
+    rules_p = ROOT / "config" / "rules.yaml"
+    ledger = json.loads(ledger_p.read_text()) if ledger_p.exists() else None
+    parlay_doc = json.loads(parlay_p.read_text()) if parlay_p.exists() else None
+    rules = None
+    if rules_p.exists():
+        try:
+            import yaml
+            rules = yaml.safe_load(rules_p.read_text()) or {}
+        except Exception:
+            rules = None
+    doc = gen_v2.build(json.loads(pred.read_text()), ledger=ledger,
+                       parlay_doc=parlay_doc, rules=rules)
     errs = gen_v2.check(doc)
     out = DIST / "product" / "v2.json"
     out.parent.mkdir(parents=True, exist_ok=True)

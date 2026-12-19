@@ -1,0 +1,353 @@
+"""publish/v2_blocks.py — a5-B 六块导出：channels / factors / star_rule / parlay / parlay_view / today。
+
+纪律（与 gen_v2.py 同）：
+  * 只读：dist/predictions.json、dist/parlay.json（compute 中间产物）、evaluate/ledger/ledger.json
+    （评估出口，单向只读引用，不写回）、config/rules.yaml（阈值唯一来源）；
+  * 不重算概率/星级；已完场判命中复用 evaluate/ledger/ledger.py::settle（口径只一处，不复制逻辑）；
+  * 新仓没有的口径一律写 null（cns_th / wraw / return_rate / 旧仓硬编码 factors …），绝不伪造；
+  * 六块结构对齐旧看板 docs/data/v2.json 的消费点（publish/assets/v2.js L310–400 / L665–760 / L835–870）。
+"""
+from __future__ import annotations
+
+from math import prod
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+LABELS = {
+    "hk": ("HKJC 主客和", "HKJC 固定赔率三向 · 主胜/和/客胜"),
+    "tg": ("总进球", "总进球前三档覆盖概率"),
+    "bd": ("北单 让球胜平负", "北单整数让球三向 · 主赢盘/走盘/客赢盘"),
+    "hg": ("胜负过关", "北单胜负过关半球盘两选（无走盘）"),
+    "jz": ("竞足 让球", "让球胜平负（让平=走盘），对照盘为无让球三向"),
+}
+CH_ORDER = ("hk", "tg", "bd", "hg", "jz")
+PARLAY_CH = ("jz", "bd", "hg", "hk")
+
+
+def _pct(hit, n):
+    return round(100.0 * float(hit) / float(n), 1) if n else None
+
+
+def _hc_txt(ch, rec):
+    """盘口文字（前端 today.top[].ht 用）；hk 是固定赔率三向无盘口。"""
+    if ch == "hk":
+        return "HKJC 主客和"
+    h = rec.get("handicap")
+    if h is None:
+        return ""
+    try:
+        from compute.predict import fmt
+        b = fmt.handicap_body(h) or ""
+    except Exception:
+        b = "%+g" % float(h)
+    return ("让" + b) if ch == "jz" else b
+
+
+def _settle():
+    """复用评估侧结算函数（读不到就退化为不结算，不自己写一套）。"""
+    try:
+        from evaluate.ledger import ledger as L
+        for name in ("settle", "hit_of"):
+            fn = getattr(L, name, None)
+            if fn:
+                return fn
+    except Exception:  # pragma: no cover
+        pass
+    return None
+
+
+def _is_hit(fn, ch, rec, sh, sa):
+    """结算结果 'hit' | 'miss' | 'push' | None（口径与 evaluate/ledger 完全一致）。"""
+    if fn is None or sh is None or sa is None:
+        return None
+    try:
+        r = fn(ch, rec, sh, sa)
+    except Exception:
+        return None
+    if isinstance(r, tuple):
+        r = r[0]
+    return r if r in ("hit", "miss", "push") else None
+
+
+# ── 1. channels：各频道星级命中率（样本来自 evaluate/ledger 累计） ──────────
+def channels(ledger):
+    out = {}
+    bcs = (ledger or {}).get("by_channel_star") or {}
+    win = (ledger or {}).get("window")
+    for ch in CH_ORDER:
+        stars, n, hit = {}, 0, 0
+        for st in range(1, 6):
+            b = ((bcs.get(ch) or {}).get("star%d" % st)) or {}
+            sn = int(b.get("n") or 0)
+            sh = int(b.get("hit") or 0)
+            stars[str(st)] = {"n": sn, "hit": sh, "rate": _pct(sh, sn)}
+            n += sn
+            hit += sh
+        stars["0"] = {"n": None, "hit": None, "rate": None}   # 观望不计战绩（新仓口径）
+        out[ch] = {
+            "label": LABELS[ch][0], "note": LABELS[ch][1],
+            "n": n, "hit": hit, "rate": _pct(hit, n),
+            "stars": stars,
+            "cns_th": None,          # 新仓无 CNS 一致度过滤
+            "watch": {"n": None, "hit": None, "rate": None},
+            "window": win,
+            "scope": "evaluate/ledger 累计（★1~★5 已结算场次）；★0 观望不计战绩",
+        }
+    return out
+
+
+# ── 2. factors：概率分差档命中率（由预测 + 赛果现算，走同一结算口径） ──────
+BUCKETS = (("gap_lt05", 0.0, 0.05), ("gap_05_10", 0.05, 0.10), ("gap_gt10", 0.10, 9.99))
+
+
+def factors(pred_doc):
+    fn = _settle()
+    tally = {k: {"n": 0, "hit": 0} for k, _, _ in BUCKETS}
+    if fn is not None:
+        from evaluate.ledger.ledger import parse_score
+        for p in pred_doc.get("predictions") or []:
+            sc = (p.get("display") or {}).get("sc") or ""
+            sa_ = parse_score(sc)
+            if not sa_:
+                continue
+            sh, sg = sa_
+            best = None
+            for ch in CH_ORDER:
+                rec = (p.get("channels") or {}).get(ch)
+                if not rec:
+                    continue
+                key = (int(rec.get("star") or 0), -CH_ORDER.index(ch))
+                if best is None or key > best[0]:
+                    best = (key, ch, rec)
+            if best is None:
+                continue
+            _, ch, rec = best
+            hit = _is_hit(fn, ch, rec, sh, sg)
+            if hit in (None, "push"):
+                continue
+            pr = sorted([float(x) for x in (rec.get("probs") or [])], reverse=True)
+            if len(pr) < 2:
+                continue
+            gap = pr[0] - pr[1]
+            for k, lo, hi in BUCKETS:
+                if lo <= gap < hi:
+                    tally[k]["n"] += 1
+                    tally[k]["hit"] += 1 if hit == "hit" else 0
+                    break
+    out = {}
+    for k, _, _ in BUCKETS:
+        t = tally[k]
+        out[k] = {"label": k, "n": t["n"] or None,
+                  "hit": t["hit"] if t["n"] else None,   # 有样本就是 0 也要给 0（别把 0 中当无样本）
+                  "rate": _pct(t["hit"], t["n"])}
+    out["lgbm_on"] = {"label": "LGBM 三向同向", "n": None, "rate": None}
+    out["lgbm_off"] = {"label": "LGBM 未用", "n": None, "rate": None}
+    out["depth_fav"] = {"label": "深盘(≥1.5)买上盘", "n": None, "rate": None}
+    out["note"] = ("LGBM 在新仓是只读旁路（dist/lgbm.json，未入出单流程）→ 无样本；"
+                   "深盘 ≥1.5 已改为一律观望（rules.yaml adjust.deep_handicap_watch）→ 无样本；"
+                   "分差档为预测窗口内已完场自算，样本小只作参考")
+    return out
+
+
+# ── 3. star_rule：全部取 config/rules.yaml 原文数值 ────────────────────────
+def star_rule(rules, pred_doc):
+    rules = rules or {}
+    st = rules.get("stars") or {}
+    ver = rules.get("version") or (pred_doc.get("versions") or {}).get("rule_version")
+
+    def tbl(ch):
+        t = st.get(ch) or {}
+        rows = t.get("table") or []
+        if rows:
+            return " ".join("%s→★%d" % (r[0], r[1]) for r in rows)
+        if t.get("quantiles"):
+            return "分位 %s（fallback %s）" % (t["quantiles"], t.get("fallback_cuts"))
+        return "—"
+
+    pf = rules.get("p_floor") or {}
+    adj = rules.get("adjust") or {}
+    cal = rules.get("cal_t") or {}
+    pa = rules.get("parlay") or {}
+    hk_rows = (st.get("hk") or {}).get("table") or []
+    return {
+        "text": "概率阈值（有序从高到低）：" + "；".join("%s %s" % (c, tbl(c)) for c in CH_ORDER),
+        "text_jz": "jz：竞足让球胜平负，整数让球，让平=走盘；对照盘无让球三向只作展示、不入评星",
+        "text_floor": "概率地板 p_floor（低于地板不带方向，锁观望）：" + "，".join(
+            "%s %s" % (k, self_v) for k, self_v in sorted(pf.items())),
+        "text_alt": "修正项（只降不升）：方向分歧 %+d 星；深盘买上盘 %+d 星；深盘 ≥%s 球 → 一律观望（★0）" % (
+            int(adj.get("direction_divergence") or 0), int(adj.get("deep_handicap_buy_favorite") or 0),
+            adj.get("deep_handicap_watch")),
+        "text_hk": "hk：HKJC 主客和固定赔率三向，概率温度 T=%s；最大概率 < %d%% 不出方向（观望）" % (
+            cal.get("hk"), 45),
+        "thr": [float(r[0]) for r in hk_rows],
+        "thr_quantile": [float(x) for x in ((st.get("bd") or {}).get("quantiles") or [])],
+        "parlay_min": int(pa.get("min_star") or 0),
+        "parlay_note": "串关 min_star=%s，min_p=%s，legs_max=%s，排除=%s" % (
+            pa.get("min_star"), pa.get("min_p"), pa.get("legs_max"), pa.get("exclude")),
+        "version": ver,
+    }
+
+
+# ── 4. parlay：串关腿的星级命中率（min_star 以上累计） ────────────────────
+def parlay(ledger, rules):
+    ms = int(((rules or {}).get("parlay") or {}).get("min_star") or 0)
+    lo = max(1, ms)
+    bcs = (ledger or {}).get("by_channel_star") or {}
+    out = {"min_star": ms, "legs_max": ((rules or {}).get("parlay") or {}).get("legs_max"),
+           "window": (ledger or {}).get("window"), "ch": {}}
+    for ch in CH_ORDER:
+        n = hit = 0
+        for st in range(lo, 6):
+            b = ((bcs.get(ch) or {}).get("star%d" % st)) or {}
+            n += int(b.get("n") or 0)
+            hit += int(b.get("hit") or 0)
+        out["ch"][ch] = {"label": LABELS[ch][0], "min_star": ms, "n": n or None,
+                         "hit": hit or None, "rate": _pct(hit, n),
+                         "note": "覆盖口径（非方向）" if ch == "tg" else ""}
+    return out
+
+
+# ── 5. parlay_view：票面视图（数据源 dist/parlay.json 的 by_channel） ──────
+def parlay_view(pred_doc, parlay_doc, rules):
+    pa = (rules or {}).get("parlay") or {}
+    bc = (parlay_doc or {}).get("by_channel") or {}
+    dates = [p.get("date") for p in (pred_doc.get("predictions") or []) if p.get("date")]
+    base_date = max(dates) if dates else None
+    min_p = pa.get("min_p") or {}
+    nodes = {}
+    for ch in PARLAY_CH:
+        v = bc.get(ch) or {}
+        legs = v.get("legs") or []
+        sizes = {}
+        for size in ("3", "4"):
+            s = ((v.get("sizes") or {}).get(size)) or {}
+            combos = s.get("combos") or []
+            tickets = [{"size": int(size), "date": max([l.get("date") for l in (c.get("legs") or [])] or [base_date]),
+                        "cover": c.get("cover"), "bonus": c.get("bonus"), "legs": c.get("legs") or [],
+                        "status": "pend", "live": False, "n_hit": 0, "hit": None} for c in combos]
+            sizes[size] = {"size": int(size), "n": s.get("n") or 0, "legs": len(legs),
+                           "first_cover": (combos[0].get("cover") if combos else None),
+                           "first_bonus": (combos[0].get("bonus") if combos else None),
+                           "one_shot": None, "win": None, "loss": None, "pend": len(tickets),
+                           "tickets": tickets}
+        top = (sizes.get("3", {}).get("tickets") or [None])[0]
+        nodes[ch] = {
+            "label": LABELS[ch][0], "date": base_date,
+            "legs": len(legs), "legs5": sum(1 for l in legs if float(l.get("p") or 0) >= 0.55),
+            "tier": None, "gate_p": None, "gate_base_p": None, "gate_n": None,
+            "relaxed": False, "min_p": min_p.get(ch),
+            "sizes": sizes,
+            "top5": ({"size": 3, "cover": top.get("cover"), "bonus": top.get("bonus"),
+                      "legs": top.get("legs") or []} if top else None),
+            "live": False, "pending": None,
+        }
+    return {"min_star": int(pa.get("min_star") or 0), "sizes": [3, 4], "return_rate": None,
+            "base_date": base_date, "today": base_date, "now": base_date, "cur_day": base_date,
+            "live": False, "base_total": None, "base_pending": None, "review": None,
+            "legs_ok": (parlay_doc or {}).get("n_legs"), "ch": nodes,
+            "note": "票面由 compute/predict/parlay.py::by_channel 出，publish 只做形状映射；"
+                    "返奖率/门槛/复盘无新仓口径 → null"}
+
+
+# ── 6. today：当日命中与最高星清单 ───────────────────────────────────────
+def today(pred_doc):
+    fn = _settle()
+    rows = pred_doc.get("predictions") or []
+    dates = [p.get("date") for p in rows if p.get("date")]
+    day = max(dates) if dates else None
+    day_rows = [p for p in rows if p.get("date") == day]
+    done = [p for p in day_rows if (p.get("display") or {}).get("sc")]
+    by_ch = {}
+    for ch in CH_ORDER:
+        n = hit = 0
+        for p in day_rows:
+            rec = (p.get("channels") or {}).get(ch)
+            sc = (p.get("display") or {}).get("sc") or ""
+            if not rec or not sc:
+                continue
+            from evaluate.ledger.ledger import parse_score
+            ps = parse_score(sc)
+            h = _is_hit(fn, ch, rec, ps[0], ps[1]) if ps else None
+            if h in (None, "push"):
+                continue
+            n += 1
+            hit += 1 if h == "hit" else 0
+        by_ch[ch] = {"label": LABELS[ch][0], "n": n or None, "hit": hit or None,
+                     "rate": _pct(hit, n)}
+    cand = []
+    for p in day_rows:
+        d = p.get("display") or {}
+        for ch in CH_ORDER:
+            rec = (p.get("channels") or {}).get(ch)
+            if not rec:
+                continue
+            cand.append({"id": str(p.get("fid") or ""), "ch": ch, "star": rec.get("star"),
+                         "dir": rec.get("pick_cn") or "", "p": rec.get("probs") or [],
+                         "prob": rec.get("prob"), "ht": _hc_txt(ch, rec),
+                         "t": d.get("t"), "h": d.get("h"), "a": d.get("a"), "lg": d.get("lg"),
+                         "sc": d.get("sc") or "", "pend": not bool(d.get("sc"))})
+    cand.sort(key=lambda x: (-(x.get("star") or 0), -(float(x.get("prob") or 0))))
+    return {"date": day, "matches": len(day_rows), "done": len(done),
+            "by_ch": by_ch, "top": cand[:5],
+            "note": "当日命中按 evaluate/ledger 同一结算口径现算；未完场为 pend"}
+
+
+def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
+    return {
+        "channels": channels(ledger),
+        "factors": factors(pred_doc),
+        "star_rule": star_rule(rules, pred_doc),
+        "parlay": parlay(ledger, rules),
+        "parlay_view": parlay_view(pred_doc, parlay_doc, rules),
+        "today": today(pred_doc),
+    }
+
+
+def load_rules(path=None):
+    import yaml
+    p = Path(path) if path else (ROOT / "config" / "rules.yaml")
+    return yaml.safe_load(p.read_text()) or {}
+
+
+def check_blocks(doc):
+    """六块结构自检（给 gen_v2 --check 与测试守卫用）。"""
+    errs = []
+    for k in ("channels", "factors", "star_rule", "parlay", "parlay_view", "today"):
+        if k not in doc:
+            errs.append("block %s missing" % k)
+        elif not isinstance(doc[k], dict):
+            errs.append("block %s not dict" % k)
+    chs = doc.get("channels") or {}
+    for ch in CH_ORDER:
+        c = chs.get(ch)
+        if not c:
+            errs.append("channels.%s missing" % ch)
+            continue
+        for k in ("label", "n", "hit", "rate", "stars", "cns_th", "watch"):
+            if k not in c:
+                errs.append("channels.%s missing %s" % (ch, k))
+        for st in ("1", "2", "3", "4", "5"):
+            s = (c.get("stars") or {}).get(st)
+            if not isinstance(s, dict) or "n" not in s or "rate" not in s:
+                errs.append("channels.%s.stars.%s bad" % (ch, st))
+            elif s.get("n") and s.get("rate") is not None and not (0 <= s["rate"] <= 100):
+                errs.append("channels.%s.stars.%s rate out of range" % (ch, st))
+    sr = doc.get("star_rule") or {}
+    for k in ("text", "text_jz", "text_floor", "text_alt", "text_hk", "thr", "parlay_min"):
+        if k not in sr:
+            errs.append("star_rule missing %s" % k)
+    if sr.get("thr") is not None and not isinstance(sr.get("thr"), list):
+        errs.append("star_rule.thr not list")
+    pv = doc.get("parlay_view") or {}
+    if not isinstance(pv.get("ch"), dict) or "jz" not in (pv.get("ch") or {}):
+        errs.append("parlay_view.ch bad")
+    else:
+        for ch, node in pv["ch"].items():
+            if not isinstance(node.get("sizes"), dict):
+                errs.append("parlay_view.%s.sizes bad" % ch)
+    td = doc.get("today") or {}
+    for k in ("date", "matches", "done", "by_ch", "top"):
+        if k not in td:
+            errs.append("today missing %s" % k)
+    return errs

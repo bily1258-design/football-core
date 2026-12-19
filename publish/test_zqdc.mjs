@@ -49,8 +49,12 @@ rows_in = [mk("1","20","",'2026,11,18,01,00,00'),   # 12-18 01:00 落在 12-17 �
            mk("3","","周四002",'2026,11,17,21,00,00'),  # 非北单 → 不成行
            mk("4","22","",'2026,11,20,01,00,00')]        # 12-20 出窗
 R["window"] = Z.select_rows(rows_in, "2026-12-17")
-# 窗口空 → 退全部北单
-R["window_fallback"] = [r["fid"] for r in Z.select_rows([mk("9","30","",'2026,11,25,01,00,00')], "2026-12-17")]
+# 窗口空 + 窗口日 ≈ 今天(±1) → 退全部北单（历史日不回退，见 select_rows 注释：避免写坏不可变快照）
+_td = datetime.now()
+_near = "%d,%d,%d,01,00,00" % (_td.year, _td.month - 1, _td.day)   # 源月份 0 基
+R["window_fallback"] = [r["fid"] for r in Z.select_rows([mk("9","30","",_near)], _td.strftime("%Y-%m-%d"))]
+# 历史日窗口空 → 绝不回退（否则把当日在售场次错标成历史日期）
+R["window_no_fallback_old"] = [r["fid"] for r in Z.select_rows([mk("9","30","",'2026,11,25,01,00,00')], "2026-12-17")]
 # ── 5. form 严格早于
 tl = {"甲":[("2026-12-01",3,1),("2026-12-05",0,2),("2026-12-09",2,2),("2026-12-13",1,0),("2026-12-17",5,0)]}
 R["form_before"] = F.form_of(tl, "甲", "2026-12-17")
@@ -109,7 +113,8 @@ eq(w.filter((r) => r.beidan_no).length, 2, "北单行都带北单号");
 eq(w.find((r) => r.fid === "3").source, "jingcai", "竞彩池行标 source=jingcai 且无北单号");
 eq(w.find((r) => r.fid === "1").match_time, "2026-12-18 01:00", "跨日开球时间保留");
 eq(w.find((r) => r.fid === "2").jingcai_no, "周四001", "竞彩号只标注");
-eq(R.window_fallback, ["9"], "窗口无命中退全部北单");
+eq(R.window_fallback, ["9"], "窗口无命中退全部北单（窗口日≈今天）");
+eq(R.window_no_fallback_old, [], "历史日窗口空不回退（不把在售场次错标成历史日）");
 
 eq(R.form_before, [1.75, 0.25], "form pts/gd (前4场, 严格排除本日 5-0)");
 eq(R.form_empty, [0, 0], "无历史 form=0");

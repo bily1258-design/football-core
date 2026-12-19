@@ -120,7 +120,8 @@ def stage_compute(m, since, until, channels):
     pl.write_text(json.dumps({"run_id": m["run_id"], "n_legs": len(legs),
                               "legs_used_for_combos": len(top_legs),
                               "dropped": dropped,
-                              "top": parlay.parlays(top_legs)[:50]},
+                              "top": parlay.parlays(top_legs)[:50],
+                              "by_channel": parlay.by_channel(legs)},
                              ensure_ascii=False, indent=0))
     MF.stage_done(m, "compute", products=[out, pl], extra={"n_facts": len(facts),
                                                             "legs_ok": len(legs),

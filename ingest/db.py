@@ -53,9 +53,19 @@ def load_facts(facts, run_meta=None, path=None):
     c = conn(path)
     rid = _run_id(meta)
     n_new = 0
+    n_sc = 0
     for f in facts:
-        cur = c.execute("SELECT 1 FROM facts WHERE fid=?", (str(f.get("fid")),))
-        if cur.fetchone():
+        fid = str(f.get("fid"))
+        cur = c.execute("SELECT score FROM facts WHERE fid=?", (fid,))
+        row = cur.fetchone()
+        if row:
+            # 同一 fid 的盘口/基本面取首次入库那版（dedup 语义不变）；
+            # 但赛果是后补的：DB 里 score 为空而快照已有比分时必须回填，
+            # 否则 ledger/clv 永远把这场算成 pending（channels 命中率恒 0）。
+            sc = (f.get("score") or "").strip()
+            if sc and not (row[0] or "").strip():
+                c.execute("UPDATE facts SET score=? WHERE fid=?", (sc, fid))
+                n_sc += 1
             continue
         c.execute("INSERT INTO facts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (str(f.get("fid")), f.get("date"), f.get("match_time"), f.get("league"),
@@ -77,7 +87,8 @@ def load_facts(facts, run_meta=None, path=None):
     c.commit()
     n_facts = c.execute("SELECT COUNT(*) FROM facts").fetchone()[0]
     c.close()
-    return {"run_id": rid, "inserted": n_new, "facts_total": n_facts, "db": str(path or DB)}
+    return {"run_id": rid, "inserted": n_new, "score_backfilled": n_sc,
+            "facts_total": n_facts, "db": str(path or DB)}
 
 
 def save_predictions(preds, run_id="cli", path=None):

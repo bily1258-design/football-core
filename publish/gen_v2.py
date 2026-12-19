@@ -132,7 +132,7 @@ def _main_pick(chs):
     return ch, cn, r.get("prob")
 
 
-def build(pred_doc):
+def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
     rows = pred_doc.get("predictions") or []
     out = []
     for r in rows:
@@ -179,7 +179,7 @@ def build(pred_doc):
         out.append(m)
     out.sort(key=lambda x: (x["d"], x["t"], x["id"]))
     v = pred_doc.get("versions") or {}
-    return {
+    doc = {
         "meta": {
             "generated": pred_doc.get("generated_at"),
             "run_id": pred_doc.get("run_id"),
@@ -191,6 +191,12 @@ def build(pred_doc):
         },
         "matches": out,
     }
+    # a5-B 六块（channels/factors/star_rule/parlay/parlay_view/today）
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from publish import v2_blocks
+    doc.update(v2_blocks.build(pred_doc, ledger, parlay_doc, rules))
+    return doc
 
 
 def check(doc):
@@ -211,6 +217,10 @@ def check(doc):
         for ch in ("hk", "tg", "hg", "bd", "jz"):
             if ch in m and not isinstance(m[ch], dict):
                 errs.append("%s %s not dict" % (mid, ch))
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from publish import v2_blocks
+    errs.extend(v2_blocks.check_blocks(doc))
     return errs
 
 
@@ -218,11 +228,22 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--pred", default=str(ROOT / "dist" / "predictions.json"))
     ap.add_argument("--out", default=str(ROOT / "dist" / "product" / "v2.json"))
+    ap.add_argument("--ledger", default=str(ROOT / "evaluate" / "ledger" / "ledger.json"))
+    ap.add_argument("--parlay", default=str(ROOT / "dist" / "parlay.json"))
+    ap.add_argument("--rules", default=str(ROOT / "config" / "rules.yaml"))
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
 
     pred = json.loads(Path(a.pred).read_text())
-    doc = build(pred)
+    ledger = json.loads(Path(a.ledger).read_text()) if Path(a.ledger).exists() else None
+    parlay_doc = json.loads(Path(a.parlay).read_text()) if Path(a.parlay).exists() else None
+    rules = None
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    if Path(a.rules).exists():
+        from publish import v2_blocks
+        rules = v2_blocks.load_rules(a.rules)
+    doc = build(pred, ledger=ledger, parlay_doc=parlay_doc, rules=rules)
     errs = check(doc)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))

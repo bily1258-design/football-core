@@ -43,6 +43,7 @@ def build_legs(preds):
             r = dict(rec)
             r["fid"] = p.get("fid")
             r["date"] = p.get("date")
+            r["disp"] = p.get("display") or {}   # 展示层字段带下去，by_channel 出票视图要用
             ok, why = leg_ok(r)
             if ok:
                 legs.append(r)
@@ -74,4 +75,59 @@ def parlays(legs, legs_max=None):
                                   "prob": c["prob"], "star": c["star"]} for c in combo],
                         "n": k, "joint_prob": round(p, 6)})
     out.sort(key=lambda x: -x["joint_prob"])
+    return out
+
+
+# ── 出票视图（a5-B parlay_view 的数据源）：按频道给腿 + 3串1/4串1 票面 ──────
+_PICK_IDX = {"home": 0, "draw": 1, "away": 2, "w": 0, "d": 1, "l": 2}
+_DIR_CN = {"home": "主", "away": "客", "draw": "平", "w": "让胜", "d": "让平", "l": "让负"}
+
+
+def leg_view(r):
+    """单腿展示视图：id/联赛/主客/时间/方向/概率/星级/赔率(sp 取自该腿对应赔率位)。"""
+    d = r.get("disp") or {}
+    sp = None
+    od = r.get("odds") or []
+    idx = _PICK_IDX.get(r.get("pick"))
+    if idx is not None and idx < len(od):
+        try:
+            sp = round(float(od[idx]), 3)
+        except (TypeError, ValueError):
+            sp = None
+    return {"ch": r.get("channel"), "id": str(r.get("fid")), "date": r.get("date"),
+            "t": d.get("t"), "lg": d.get("lg"), "h": d.get("h"), "a": d.get("a"),
+            "no": d.get("jn") or "", "dir": _DIR_CN.get(r.get("pick"), r.get("pick_cn")),
+            "ht": r.get("pick_cn"), "hcp": r.get("handicap"),
+            "p": round(float(r.get("prob") or 0), 4), "star": r.get("star"),
+            "sp": sp, "hit": None}
+
+
+def by_channel(legs, sizes=(3, 4), cap=8, top=5, day=None):
+    """按频道出票：每频道留概率最高的 cap 条腿，做 3串1/4串1，按联合覆盖排序取前 top 张。
+
+    票面只收**同一销售日**的腿（不传 day 就取腿里最新的一天）——
+    跨日混合的票在前端「销售日」口径下是错票。
+    """
+    all_dates = [r.get("date") for r in legs if r.get("date")]
+    day = day or (max(all_dates) if all_dates else None)
+    out = {}
+    for ch in ("jz", "bd", "hg", "hk"):
+        ls = sorted([r for r in legs if r.get("channel") == ch and (day is None or r.get("date") == day)],
+                    key=lambda r: -float(r.get("prob") or 0))[:cap]
+        node = {"n_legs": len(ls), "date": day, "legs": [leg_view(r) for r in ls], "sizes": {}}
+        for size in sizes:
+            combos = []
+            for combo in combinations(ls, size):
+                if len({(c["fid"], c["date"]) for c in combo}) != size:
+                    continue
+                views = [leg_view(c) for c in combo]
+                sps = [v["sp"] for v in views]
+                combos.append({"size": size,
+                               "cover": round(prod(float(c.get("prob") or 0) for c in combo) * 100, 1),
+                               # 任一腿缺赔率 → 不编造，返奖积给 null
+                               "bonus": (round(prod(sps), 2) if all(sps) else None),
+                               "legs": views})
+            combos.sort(key=lambda t: -t["cover"])
+            node["sizes"][str(size)] = {"n": len(combos), "combos": combos[:top]}
+        out[ch] = node
     return out
