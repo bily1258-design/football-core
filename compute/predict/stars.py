@@ -28,7 +28,7 @@ def calibrate_tri(p3, channel: str):
     return [x / s for x in q]
 
 
-def star_of(channel: str, prob: float, pool_probs=None) -> int:
+def _star_of_raw(channel: str, prob: float, pool_probs=None) -> int:
     """按 config.stars.<channel> 定星。
 
     type:
@@ -82,6 +82,19 @@ def star_of(channel: str, prob: float, pool_probs=None) -> int:
             return 2
         return floor
     raise ValueError(f"unknown star type: {kind}")
+
+
+def star_of(channel: str, prob: float, pool_probs=None) -> int:
+    """同 _star_of_raw，但再过一次 config.stars.<channel>.star_cap。
+
+    star_cap 用于「该频道概率对命中率无区分度」的情形（实测各档同一水平）：
+    照常给方向，但星数封顶，不占 ★2 以上名额，也不进串关高档腿。
+    """
+    s = _star_of_raw(channel, prob, pool_probs)
+    cap = _STARS[channel].get("star_cap")
+    if cap is not None:
+        s = min(s, int(cap))
+    return s
 
 
 def apply_adjust(stars: int, *, direction_divergence=False, deep_handicap_favorite=False,
