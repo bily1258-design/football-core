@@ -83,6 +83,10 @@ export default {
     ok(js.includes("dayLoad"), "v2.js 暴露按日进度 dayLoad");
     ok(js.includes("const mn = mf ? (mf.n || 0) : 0") && js.includes("else if (mn) o = { n: Math.max(mn"),
       "未结算日（daily 无行）的日历格子用日清单 days[].n 兜底，不画成「无场次」");
+    ok(js.includes("st.w === 'lz' ? ' lz'") && js.includes("st.w === 'uns' ? ' uns'") && js.includes("· 未出结果"),
+      "日历格区分三态：实算 / 预览(虚线) / 有场次未出结果(空心点)");
+    const css = readFileSync(join(pages, "v2.css"), "utf8");
+    ok(css.includes(".cal-cell.lz{") && css.includes(".cal-cell.uns .den i.on{"), "日历三态样式落地");
     // ③c-2 候补⑨：首屏不再后台拉全部日块（真按需）—— 只有切日/全部日期才拉
     ok(!js.includes("_loadDays"), "v2.js 首屏不再自动补齐全部日块");
     ok(js.includes("if (booted && _man().length)") && js.includes("ST.ensureDay") && js.includes("ST.loadAll"),
