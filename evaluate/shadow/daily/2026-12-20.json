@@ -7,17 +7,17 @@
  "date": "2026-12-20",
  "final": false,
  "prod": {
-  "brier": 0.6515,
-  "hit_rate": 0.3462,
-  "logloss": 1.0733,
-  "n": 26
+  "brier": 0.6563,
+  "hit_rate": 0.3333,
+  "logloss": 1.0808,
+  "n": 27
  },
  "rule": "影子只读：按日重算温度校准变体指标，结论不自动改写 config",
  "shadow": {
-  "brier": 0.6716,
-  "hit_rate": 0.3462,
-  "logloss": 1.0983,
-  "n": 26
+  "brier": 0.6779,
+  "hit_rate": 0.3333,
+  "logloss": 1.1084,
+  "n": 27
  },
  "variant": {
   "channel": "hk",
@@ -25,9 +25,9 @@
   "shadow_T": 1.0
  },
  "verdict": {
-  "brier_delta_shadow_minus_prod": 0.0201,
+  "brier_delta_shadow_minus_prod": 0.0216,
   "hit_rate_delta_shadow_minus_prod": 0.0,
-  "logloss_delta_shadow_minus_prod": 0.025,
+  "logloss_delta_shadow_minus_prod": 0.0276,
   "shadow_better_on_logloss": false
  }
 }

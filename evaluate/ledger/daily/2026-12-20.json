@@ -14,14 +14,14 @@
     "hit_rate": 0.1111,
     "miss": 8,
     "n": 9,
-    "pending": 8,
+    "pending": 7,
     "push": 0
    },
    "star3": {
     "hit": 5,
-    "hit_rate": 0.4167,
-    "miss": 7,
-    "n": 12,
+    "hit_rate": 0.3846,
+    "miss": 8,
+    "n": 13,
     "pending": 20,
     "push": 0
    },
@@ -44,21 +44,21 @@
   },
   "hg": {
    "star1": {
-    "hit": 16,
-    "hit_rate": 0.6667,
+    "hit": 17,
+    "hit_rate": 0.68,
     "miss": 8,
-    "n": 24,
-    "pending": 27,
+    "n": 25,
+    "pending": 26,
     "push": 0
    }
   },
   "hk": {
    "star1": {
     "hit": 1,
-    "hit_rate": 0.1429,
-    "miss": 6,
-    "n": 7,
-    "pending": 11,
+    "hit_rate": 0.125,
+    "miss": 7,
+    "n": 8,
+    "pending": 10,
     "push": 0
    },
    "star2": {
@@ -104,11 +104,11 @@
     "push": 0
    },
    "star2": {
-    "hit": 0,
-    "hit_rate": null,
+    "hit": 1,
+    "hit_rate": 1.0,
     "miss": 0,
-    "n": 0,
-    "pending": 2,
+    "n": 1,
+    "pending": 1,
     "push": 0
    },
    "star4": {
@@ -142,7 +142,7 @@
     "hit_rate": 0.5,
     "miss": 4,
     "n": 8,
-    "pending": 13,
+    "pending": 12,
     "push": 0
    },
    "star3": {
@@ -150,7 +150,7 @@
     "hit_rate": 0.5,
     "miss": 1,
     "n": 2,
-    "pending": 3,
+    "pending": 4,
     "push": 0
    },
    "star4": {
@@ -162,23 +162,23 @@
     "push": 0
    },
    "star5": {
-    "hit": 2,
-    "hit_rate": 0.6667,
+    "hit": 3,
+    "hit_rate": 0.75,
     "miss": 1,
-    "n": 3,
-    "pending": 3,
+    "n": 4,
+    "pending": 2,
     "push": 0
    }
   }
  },
  "date": "2026-12-20",
  "final": false,
- "pending": 139,
+ "pending": 134,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
  "rule_version": "3.42.0",
- "settled": 102,
+ "settled": 107,
  "watermark": {
-  "built_at": "2026-12-20 17:50:19",
+  "built_at": "2026-12-20 18:08:32",
   "dates": [
    "2026-12-20",
    "2026-12-21"
