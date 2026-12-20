@@ -90,6 +90,21 @@ export default {
     ok(!!led.watermark && !!led.watermark.total_matches, "ledger 带水位戳（manifest 兜底）");
     ok(!!led.run_id, "ledger 带 run_id");
 
+    // ④b 自动下线规则执行体：四条判定真实落盘，且只报警不停频道
+    const off = J("evaluate/offline/offline.json");
+    ok(off.auto_apply === false, "offline 执行体不自动停频道（auto_apply=false）");
+    ok(Array.isArray(off.verdicts) && off.verdicts.length >= 20, "offline 四条判定覆盖 5 频道 (20 项)");
+    ok(off.verdicts.every((v) => ["ok", "breach", "insufficient_data", "excluded"].includes(v.verdict)),
+       "offline verdict 只有 ok/breach/insufficient_data/excluded 四态");
+    ok(off.verdicts.filter((v) => v.verdict === "insufficient_data")
+         .every((v) => v.value === null || v.n < v.need_n),
+       "offline 样本不足必标 insufficient_data（不编判定）");
+    ok((off.breaches || []).every((b) => off.verdicts.some(
+         (v) => v.channel === b.channel && v.rule === b.rule && v.verdict === "breach")),
+       "offline breaches 只来自 breach 判定");
+    ok(existsSync(join(ROOT, "evaluate/offline/history", off.date + ".json")),
+       "offline 每日指标档已写（连续窗口判定靠它累积）");
+
     // ⑤ 影子只读源码不得 import 生产写端
     const srcAll = mods.map((m) => readFileSync(m, "utf8")).join("\n");
     ok(!/from\s+publish|import\s+publish/.test(srcAll), "evaluate 不 import publish（旁路隔离）");

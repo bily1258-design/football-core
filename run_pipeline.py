@@ -199,7 +199,11 @@ def stage_evaluate(m, since, until):
             # LGBM 只读旁路：走 DB 窗口而非快照（快照只留近几天，覆盖不到 30 天展示窗口）
             ("lgbm", ["compute/predict/lgbm.py",
                       "--since", pred_window_since(since or "2026-07-12"),
-                      "--until", until or "2026-12-17"])]
+                      "--until", until or "2026-12-17"]),
+            # 自动下线规则执行体：四条判定 + history 日档累积（auto_apply=false 只报警）
+            ("offline", ["evaluate/offline/offline.py",
+                         "--since", pred_window_since(since or "2026-07-12"),
+                         "--until", until or "2026-12-17"])]
     done = {}
     for name, cmd in mods:
         try:
@@ -217,6 +221,7 @@ def stage_evaluate(m, since, until):
         ROOT / "evaluate" / "ledger" / "ledger.json",
         ROOT / "evaluate" / "clv_close" / "clv_close.json",
         ROOT / "evaluate" / "shadow" / "report.json",
+        ROOT / "evaluate" / "offline" / "offline.json",
     ], extra=done)
     _log("evaluate done", **{k: str(v)[:60] for k, v in done.items()})
     return done

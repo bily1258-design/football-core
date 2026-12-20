@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""自动下线规则执行体（ARCHITECTURE.md 四条，唯一执行体）。
+
+只读旁路：读 dist/predictions.json + ingest/football.db::facts 比分 + facts 兜底比分
++ evaluate/clv_close/clv_close.json::by_channel + evaluate/backtest/reports/thresholds_*.json，
+按 config/rules.yaml::offline 的阈值判定，写：
+  evaluate/offline/offline.json          本窗口四条判定结果
+  evaluate/offline/history/<date>.json   窗口指标日档（同日覆盖；连续窗口判定靠它累积）
+
+四条（每条都必须样本达下限才判定，否则 verdict=insufficient_data，绝不编数）：
+  ① clv_neg_windows  连续 clv_consecutive 个窗口 mean_clv<0（单窗口 n≥clv_min_n 才计）
+  ② ece              校准 ECE > ece_max（p=频道所选 pick 的概率 vs 实际命中，10 桶）
+  ③ star_monotone    相邻 ★ 命中率倒挂且两侧样本各 ≥mono_min_n
+  ④ thr_dispersion   thresholds_*.json 的 cuts 跨窗口极差 > thr_dispersion_max（需 ≥thr_min_runs 档）
+
+auto_apply=false 时只报警不停频道（action 形如 would_pause:hg）；本模块永远不自己改
+rules.yaml/emit 开关——真停频道要人把 auto_apply 打开，那才是执行体动手的时刻。
+"""
+import argparse
+import json
+import sqlite3
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from compute.settings import load_config, history_since          # noqa: E402
+from evaluate.ledger.ledger import settle, parse_score            # noqa: E402
+
+PRED = ROOT / "dist" / "predictions.json"
+DB = ROOT / "ingest" / "football.db"
+CLV = ROOT / "evaluate" / "clv_close" / "clv_close.json"
+REPORTS = ROOT / "evaluate" / "backtest" / "reports"
+OUT = ROOT / "evaluate" / "offline" / "offline.json"
+HIST = ROOT / "evaluate" / "offline" / "history"
+CHS = ("hk", "tg", "hg", "bd", "jz")
+
+
+def _cfg() -> dict:
+    """阈值唯一来源：config/rules.yaml::offline（经 compute.settings 的 Config 视图）。"""
+    try:
+        return dict(load_config().get("offline") or {})
+    except Exception:
+        return {}
+
+
+def _ece(pairs) -> float:
+    """10 桶期望校准误差；pairs=[(p, hit 0/1)]，空样本返回 None。"""
+    if not pairs:
+        return None
+    bins = defaultdict(lambda: [0, 0.0, 0.0])
+    for p, y in pairs:
+        b = bins[min(9, int(p * 10))]
+        b[0] += 1
+        b[1] += p
+        b[2] += y
+    n = len(pairs)
+    return round(sum(abs(b[2] - b[1]) for b in bins.values()) / n, 4)
+
+
+def _window(pred_doc, since, scores):
+    """本窗口每频道：ECE 样本、★命中率、以及命中的概率对。"""
+    ece_pts = defaultdict(list)
+    star = defaultdict(lambda: defaultdict(lambda: {"n": 0, "hit": 0, "miss": 0}))
+    for r in pred_doc.get("predictions", []):
+        sc = parse_score(scores.get(str(r.get("fid")), ""))
+        if sc is None:
+            continue
+        for ch, rec in (r.get("channels") or {}).items():
+            if int(rec.get("star") or 0) < 1:
+                continue
+            res = settle(ch, rec, sc[0], sc[1])
+            if res not in ("hit", "miss"):
+                continue
+            bucket = star[ch][int(rec["star"])]
+            bucket["n"] += 1
+            bucket[res] += 1
+            p = rec.get("prob")
+            if isinstance(p, (int, float)):
+                ece_pts[ch].append((float(p), 1.0 if res == "hit" else 0.0))
+    rates = {}
+    for ch, buckets in star.items():
+        rates[ch] = {}
+        for s, b in sorted(buckets.items()):
+            rates[ch][str(s)] = {"n": b["n"], "hit": b["hit"],
+                                 "rate": round(b["hit"] / b["n"], 4) if b["n"] else None}
+    return {ch: _ece(v) for ch, v in ece_pts.items()}, rates, {ch: len(v) for ch, v in ece_pts.items()}
+
+
+def _cuts():
+    """thresholds_*/thresholds_*.json 里的 cuts；单报告即一档。"""
+    out = {}
+    for f in sorted(REPORTS.glob("thresholds_*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        ch = d.get("channel") or f.stem.replace("thresholds_", "")
+        if isinstance(d.get("cuts"), list) and d["cuts"]:
+            out[ch] = [float(c) for c in d["cuts"]]
+    return out
+
+
+def _hist_load() -> list:
+    rows = []
+    if not HIST.exists():
+        return rows
+    for f in sorted(HIST.glob("*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        d["_date"] = f.stem
+        rows.append(d)
+    return rows
+
+
+def _verdict(value, threshold, n, min_n, ok, bad):
+    if n is None or n < min_n or value is None:
+        return {"verdict": "insufficient_data", "value": value, "n": n, "need_n": min_n}
+    return {"verdict": "ok" if ok else "breach", "value": value, "n": n, "threshold": threshold}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--since", default=None)
+    ap.add_argument("--until", default=None)
+    a = ap.parse_args(argv)
+    cfg = _cfg()
+    since = a.since or history_since()
+    until = a.until or "2026-12-31"
+
+    pred = json.loads(PRED.read_text(encoding="utf-8")) if PRED.exists() else {}
+    con = sqlite3.connect(str(DB))
+    scores = {str(f): sc for f, sc in con.execute(
+        "select fid, score from facts where date>=? and date<=?", (since, until))}
+    con.close()
+
+    ece, rates, ece_n = _window(pred, since, scores)
+    clv = (json.loads(CLV.read_text(encoding="utf-8")).get("by_channel") or {}) if CLV.exists() else {}
+    cuts = _cuts()
+
+    today = (pred.get("generated_at") or "")[:10] or (a.until or "")
+    day = {"date": today, "since": since,
+           "clv": {ch: {"n": v.get("n"), "mean_clv": v.get("mean_clv")}
+                   for ch, v in clv.items() if v.get("n")},
+           "ece": {ch: {"value": v, "n": ece_n.get(ch)} for ch, v in ece.items()},
+           "star": rates, "cuts": cuts}
+    HIST.mkdir(parents=True, exist_ok=True)
+    (HIST / f"{today}.json").write_text(json.dumps(day, ensure_ascii=False, sort_keys=True, indent=1),
+                                        encoding="utf-8")
+    hist = _hist_load()
+
+    verdicts, breaches = [], []
+
+    # ① CLV 连续 N 窗口为负
+    need_win = int(cfg.get("clv_consecutive", 3))
+    min_n = int(cfg.get("clv_min_n", 20))
+    for ch in CHS:
+        series = [(h["_date"], (h.get("clv") or {}).get(ch)) for h in hist]
+        series = [(d, v) for d, v in series if v and (v.get("n") or 0) >= min_n
+                  and v.get("mean_clv") is not None]
+        tail = series[-need_win:]
+        consec = 0
+        for _, v in reversed(series):
+            if float(v["mean_clv"]) < 0:
+                consec += 1
+            else:
+                break
+        v = _verdict(round(float(tail[-1][1]["mean_clv"]), 4) if tail else None, 0.0,
+                     len(tail), need_win, consec < need_win, True)
+        if tail:
+            v["consec_neg"] = consec
+        verdicts.append({"channel": ch, "rule": "clv_neg_windows", **v})
+
+    # ② ECE
+    ece_max = float(cfg.get("ece_max", 0.06))
+    for ch in CHS:
+        v = _verdict(ece.get(ch), ece_max, ece_n.get(ch, 0), int(cfg.get("ece_min_n", 200)),
+                     (ece.get(ch) or 0) <= ece_max, True)
+        verdicts.append({"channel": ch, "rule": "ece", **v})
+
+    # ③ ★单调性
+    mono_min = int(cfg.get("mono_min_n", 30))
+    mono_chs = list(cfg.get("mono_channels") or ["hk", "hg", "bd", "jz"])
+    for ch in CHS:
+        if ch not in mono_chs:      # tg 的概率是覆盖概率、已定性「不单调照发」→ ③ 不判它
+            verdicts.append({"channel": ch, "rule": "star_monotone", "verdict": "excluded",
+                             "value": None, "n": None,
+                             "why": "覆盖概率非中奖率，已定性不单调照发"})
+            continue
+        buckets = {int(k): b for k, b in (rates.get(ch) or {}).items()}
+        fails, assessed = [], []
+        for s in (1, 2, 3, 4):
+            lo, hi = buckets.get(s), buckets.get(s + 1)
+            if not lo or not hi or lo["n"] < mono_min or hi["n"] < mono_min:
+                continue
+            assessed.append(s + 1)
+            if hi["rate"] <= lo["rate"]:
+                fails.append({"lower": s, "lower_rate": lo["rate"], "higher": s + 1,
+                              "higher_rate": hi["rate"]})
+        v = _verdict(len(fails), 0, len(assessed), 1, not fails, True)
+        v.update({"assessed": assessed, "fails": fails,
+                  "star_rates": {str(k): b for k, b in sorted(buckets.items())}})
+        verdicts.append({"channel": ch, "rule": "star_monotone", **v})
+
+    # ④ 前向阈值离散度
+    disp_max = float(cfg.get("thr_dispersion_max", 0.12))
+    min_runs = int(cfg.get("thr_min_runs", 3))
+    for ch in CHS:
+        runs = [[c for c in (h.get("cuts") or {}).get(ch, [])] for h in hist]
+        runs = [r for r in runs if r]
+        disp = None
+        if runs:
+            k = min(len(r) for r in runs)
+            widths = [max(r[i] for r in runs) - min(r[i] for r in runs) for i in range(k)]
+            disp = round(max(widths), 4)
+        v = _verdict(disp, disp_max, len(runs), min_runs, (disp or 0) <= disp_max, True)
+        verdicts.append({"channel": ch, "rule": "thr_dispersion", **v})
+
+    breaches = [v for v in verdicts if v["verdict"] == "breach"]
+    auto = bool(cfg.get("auto_apply", False))
+    chans_hit = sorted({v["channel"] for v in breaches})
+    body = {
+        "status": "ok",
+        "date": today,
+        "window": [since, until],
+        "auto_apply": auto,
+        "thresholds": {k: cfg.get(k) for k in ("clv_consecutive", "clv_min_n", "ece_max", "ece_min_n",
+                                               "mono_min_n", "thr_dispersion_max", "thr_min_runs")},
+        "history_windows": len(hist),
+        "verdicts": verdicts,
+        "breaches": [{k: b.get(k) for k in ("channel", "rule", "value", "threshold", "n")}
+                     for b in breaches],
+        "action": ("none" if not breaches else
+                   ("paused:" + ",".join(chans_hit) if auto else "would_pause:" + ",".join(chans_hit))),
+        "rule": ("四条自动下线规则只报警不停频道（auto_apply 由人打开）；"
+                 "样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积"),
+    }
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(body, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
+    print(json.dumps({"date": today, "windows": len(hist), "breaches": len(breaches),
+                      "action": body["action"]}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

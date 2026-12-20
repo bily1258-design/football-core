@@ -1,0 +1,288 @@
+{
+ "action": "none",
+ "auto_apply": false,
+ "breaches": [],
+ "date": "2026-12-20",
+ "history_windows": 1,
+ "rule": "四条自动下线规则只报警不停频道（auto_apply 由人打开）；样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积",
+ "status": "ok",
+ "thresholds": {
+  "clv_consecutive": 3,
+  "clv_min_n": 20,
+  "ece_max": 0.06,
+  "ece_min_n": 200,
+  "mono_min_n": 30,
+  "thr_dispersion_max": 0.12,
+  "thr_min_runs": 3
+ },
+ "verdicts": [
+  {
+   "channel": "hk",
+   "consec_neg": 0,
+   "n": 1,
+   "need_n": 3,
+   "rule": "clv_neg_windows",
+   "value": 0.0015,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "tg",
+   "n": 0,
+   "need_n": 3,
+   "rule": "clv_neg_windows",
+   "value": null,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "hg",
+   "n": 0,
+   "need_n": 3,
+   "rule": "clv_neg_windows",
+   "value": null,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "bd",
+   "n": 0,
+   "need_n": 3,
+   "rule": "clv_neg_windows",
+   "value": null,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "jz",
+   "n": 0,
+   "need_n": 3,
+   "rule": "clv_neg_windows",
+   "value": null,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "hk",
+   "n": 1899,
+   "rule": "ece",
+   "threshold": 0.06,
+   "value": 0.0199,
+   "verdict": "ok"
+  },
+  {
+   "channel": "tg",
+   "n": 2060,
+   "rule": "ece",
+   "threshold": 0.06,
+   "value": 0.0438,
+   "verdict": "ok"
+  },
+  {
+   "channel": "hg",
+   "n": 146,
+   "need_n": 200,
+   "rule": "ece",
+   "value": 0.0742,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "bd",
+   "n": 161,
+   "need_n": 200,
+   "rule": "ece",
+   "value": 0.1007,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "jz",
+   "n": 38,
+   "need_n": 200,
+   "rule": "ece",
+   "value": 0.2215,
+   "verdict": "insufficient_data"
+  },
+  {
+   "assessed": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "channel": "hk",
+   "fails": [],
+   "n": 4,
+   "rule": "star_monotone",
+   "star_rates": {
+    "1": {
+     "hit": 194,
+     "n": 516,
+     "rate": 0.376
+    },
+    "2": {
+     "hit": 344,
+     "n": 697,
+     "rate": 0.4935
+    },
+    "3": {
+     "hit": 103,
+     "n": 181,
+     "rate": 0.5691
+    },
+    "4": {
+     "hit": 180,
+     "n": 300,
+     "rate": 0.6
+    },
+    "5": {
+     "hit": 163,
+     "n": 205,
+     "rate": 0.7951
+    }
+   },
+   "threshold": 0,
+   "value": 0,
+   "verdict": "ok"
+  },
+  {
+   "channel": "tg",
+   "n": null,
+   "rule": "star_monotone",
+   "value": null,
+   "verdict": "excluded",
+   "why": "覆盖概率非中奖率，已定性不单调照发"
+  },
+  {
+   "assessed": [],
+   "channel": "hg",
+   "fails": [],
+   "n": 0,
+   "need_n": 1,
+   "rule": "star_monotone",
+   "star_rates": {
+    "1": {
+     "hit": 87,
+     "n": 146,
+     "rate": 0.5959
+    }
+   },
+   "value": 0,
+   "verdict": "insufficient_data"
+  },
+  {
+   "assessed": [
+    3
+   ],
+   "channel": "bd",
+   "fails": [],
+   "n": 1,
+   "rule": "star_monotone",
+   "star_rates": {
+    "1": {
+     "hit": 2,
+     "n": 7,
+     "rate": 0.2857
+    },
+    "2": {
+     "hit": 14,
+     "n": 42,
+     "rate": 0.3333
+    },
+    "3": {
+     "hit": 37,
+     "n": 94,
+     "rate": 0.3936
+    },
+    "4": {
+     "hit": 3,
+     "n": 6,
+     "rate": 0.5
+    },
+    "5": {
+     "hit": 4,
+     "n": 12,
+     "rate": 0.3333
+    }
+   },
+   "threshold": 0,
+   "value": 0,
+   "verdict": "ok"
+  },
+  {
+   "assessed": [],
+   "channel": "jz",
+   "fails": [],
+   "n": 0,
+   "need_n": 1,
+   "rule": "star_monotone",
+   "star_rates": {
+    "1": {
+     "hit": 9,
+     "n": 27,
+     "rate": 0.3333
+    },
+    "2": {
+     "hit": 0,
+     "n": 2,
+     "rate": 0.0
+    },
+    "3": {
+     "hit": 1,
+     "n": 3,
+     "rate": 0.3333
+    },
+    "4": {
+     "hit": 2,
+     "n": 3,
+     "rate": 0.6667
+    },
+    "5": {
+     "hit": 1,
+     "n": 3,
+     "rate": 0.3333
+    }
+   },
+   "value": 0,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "hk",
+   "n": 1,
+   "need_n": 3,
+   "rule": "thr_dispersion",
+   "value": 0.0,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "tg",
+   "n": 1,
+   "need_n": 3,
+   "rule": "thr_dispersion",
+   "value": 0.0,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "hg",
+   "n": 0,
+   "need_n": 3,
+   "rule": "thr_dispersion",
+   "value": null,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "bd",
+   "n": 0,
+   "need_n": 3,
+   "rule": "thr_dispersion",
+   "value": null,
+   "verdict": "insufficient_data"
+  },
+  {
+   "channel": "jz",
+   "n": 0,
+   "need_n": 3,
+   "rule": "thr_dispersion",
+   "value": null,
+   "verdict": "insufficient_data"
+  }
+ ],
+ "window": [
+  "2026-11-21",
+  "2026-12-21"
+ ]
+}

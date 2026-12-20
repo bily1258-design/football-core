@@ -74,3 +74,16 @@ emit:
 # ── 展示窗口（唯一口径：compute 算多少天、publish 导出多少天、前端只看多少天）
 display:
   history_days: 30         # 看板只展示近 30 天（含当天）；30 天前的场次不导出、不展示
+
+# ── 自动下线规则（ARCHITECTURE.md 四条；evaluate/offline 是唯一执行体）
+offline:
+  auto_apply: false        # true 才会真的停频道；样本未齐前只报警，见 offline.json::action
+  windows_dir: evaluate/offline/history   # 每日一档窗口指标（同日覆盖），连续窗口判定靠它累积
+  clv_consecutive: 3       # ① 连续 N 个窗口 mean_clv<0 → 下线
+  clv_min_n: 20            # 单个窗口 CLV 样本下限（低于此不参与连续判定）
+  ece_max: 0.06            # ② 校准 ECE 上限
+  ece_min_n: 200           # ECE 样本下限
+  mono_min_n: 30           # ③ ★单调性：相邻星级两侧各自的最小样本
+  mono_channels: [hk, hg, bd, jz]   # tg 的概率是「覆盖概率」非中奖率，已定性「不单调照发」→ 不参与③
+  thr_dispersion_max: 0.12 # ④ 前向阈值离散度（cuts 跨窗口极大-极差）上限
+  thr_min_runs: 3          # ④ 至少跨 3 个窗口才判定

@@ -138,15 +138,17 @@ def main() -> int:
     rows = pred.get("predictions", [])
     gen = _ts(pred.get("generated_at") or "") or (snaps[-1]["ts"] or None)
 
-    vals, detail, skipped = [], [], 0
+    vals, detail, skipped, by_ch = [], [], 0, {}
     for r in rows:
         fid = str(r.get("fid"))
         chans = r.get("channels") or {}
         rec = None
+        ch_used = None
         for ch in ("hk", "tg"):
             c = chans.get(ch)
             if c and int(c.get("star") or 0) >= 1 and c.get("pick") in PICK2IDX:
                 rec = c
+                ch_used = ch
                 break
         if not rec:
             skipped += 1
@@ -189,6 +191,7 @@ def main() -> int:
             continue
         clv = round(cl["implied"][idx] - op["implied"][idx], 4)
         vals.append(clv)
+        by_ch.setdefault(ch_used, []).append(clv)
         if len(detail) < 40:
             detail.append({"fid": fid, "pick": rec["pick"], "star": rec.get("star"),
                            "open": op["implied"][idx], "close": cl["implied"][idx], "clv": clv})
@@ -207,7 +210,26 @@ def main() -> int:
     body["ah"] = ah
     body["ah_rule"] = ("两向 CLV 仅覆盖 hg 频道（皇冠盘，与 500 asian.hg 同源），"
                        "盘口须开/收/频道三处一致；bd 是让球三向、市场无同盘真实价 → 不判定")
+
+    def _agg(vs):
+        return {"n": len(vs),
+                "mean_clv": round(sum(vs) / len(vs), 4) if vs else None,
+                "share_positive": round(sum(1 for v in vs if v > 0) / len(vs), 4) if vs else None}
+
+    bch = {k: _agg(v) for k, v in sorted(by_ch.items())}
+    if ah.get("n"):
+        bch["hg"] = _agg_ah(ah)
+    body["by_channel"] = bch
+    body["by_channel_rule"] = "按频道拆 CLV（三向 hk/tg + 两向 hg），供 evaluate/offline 连续窗口判定"
     return _write(body)
+
+
+def _agg_ah(ah: dict) -> dict:
+    """把 ah（两向 hg）汇总成与三向 by_channel 同构的一项；n==0 时均值必须是 None。"""
+    n = int(ah.get("n") or 0)
+    return {"n": n,
+            "mean_clv": ah.get("mean_clv") if n else None,
+            "share_positive": ah.get("share_positive") if n else None}
 
 
 def _write(body: dict) -> int:
