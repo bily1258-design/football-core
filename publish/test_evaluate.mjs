@@ -205,6 +205,37 @@ export default {
     ok(Array.isArray(predDoc.disabled_channels) && predDoc.disabled_channels.length === 0,
        "predictions.disabled_channels 为空（无频道被关/被停）");
 
+    // ④f xG 代理只读对照（livedetail 派生 xg 目前只落库未喂 λ）
+    const xgPy = join(ROOT, "evaluate/xg_proxy/xg_check.py");
+    ok(existsSync(xgPy), "evaluate/xg_proxy/xg_check.py 存在");
+    const xgSrc = existsSync(xgPy) ? readFileSync(xgPy, "utf8") : "";
+    ok(/mode=ro/.test(xgSrc), "xG 对照读库用 mode=ro（只读旁路）");
+    ok(!/(from\s+compute|import\s+compute)/.test(xgSrc), "xG 对照不 import compute（不喂进 λ）");
+    ok(!/write_text\([^\n]*config|open\([^\n]*config[^\n]*[\"']w[\"']/.test(xgSrc),
+       "xG 对照不写 config（结论只作证据）");
+    const xgRepPath = join(ROOT, "evaluate/xg_proxy/report.json");
+    ok(existsSync(xgRepPath), "xG 对照 report.json 已写");
+    if (existsSync(xgRepPath)) {
+      const xg = J("evaluate/xg_proxy/report.json");
+      ok(/只读/.test(xg.rule || ""), "xG 对照 report 标注只读口径");
+      ok(Array.isArray(xg.days) && xg.days.length >= 1, "xG 对照按日归档 (days " + (xg.days || []).length + ")");
+      ok(Array.isArray(xg.daily_drift), "xG 对照不一致只进 daily_drift（不覆盖终档）");
+      ok(xg.days.every((d) => existsSync(join(ROOT, "evaluate/xg_proxy/daily", d.file))),
+         "xG 对照 days 每条都能落到日档文件");
+      const xgDays = xg.days.map((d) => J("evaluate/xg_proxy/daily/" + d.file));
+      ok(xgDays.every((d) => d.rule && /只读/.test(d.rule)), "xG 日档标注只读");
+      ok(xgDays.every((d) => ["insufficient_data", "proxy_better", "model_better", "mixed"]
+           .includes((d.verdict || {}).state)), "xG 日档 verdict 四态内");
+      ok(xgDays.filter((d) => (d.n_score || 0) < 25)
+           .every((d) => d.verdict.state === "insufficient_data"),
+         "xG 已结算样本 < 25 → 如实 insufficient_data（不下结论）");
+      const mb = xgDays.find((d) => d.verdict.state === "model_better");
+      ok(!mb || ((mb.mae_delta.h > 0) && (mb.mae_delta.a > 0)),
+         "xG model_better 必主客两侧 delta 都 > 0");
+      ok(xg.totals.n === xgDays.reduce((s, d) => s + (d.n || 0), 0),
+         "xG totals.n == 各日 n 之和（口径单点）");
+    }
+
     // ⑤ 影子只读源码不得 import 生产写端
     const srcAll = mods.map((m) => readFileSync(m, "utf8")).join("\n");
     ok(!/from\s+publish|import\s+publish/.test(srcAll), "evaluate 不 import publish（旁路隔离）");
