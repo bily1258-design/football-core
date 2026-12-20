@@ -81,6 +81,8 @@ export default {
     ok(js.includes("data/v2_day/") && js.includes("_loadOne") && js.includes("_ensureDay"), "v2.js 按日懒加载（候补⑨）");
     ok(js.includes("ST.data.days") && js.includes("_loadFull"), "v2.js 保留无清单时回退全量包");
     ok(js.includes("dayLoad"), "v2.js 暴露按日进度 dayLoad");
+    ok(js.includes("const mn = mf ? (mf.n || 0) : 0") && js.includes("else if (mn) o = { n: Math.max(mn"),
+      "未结算日（daily 无行）的日历格子用日清单 days[].n 兜底，不画成「无场次」");
     // ③c-2 候补⑨：首屏不再后台拉全部日块（真按需）—— 只有切日/全部日期才拉
     ok(!js.includes("_loadDays"), "v2.js 首屏不再自动补齐全部日块");
     ok(js.includes("if (booted && _man().length)") && js.includes("ST.ensureDay") && js.includes("ST.loadAll"),

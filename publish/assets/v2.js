@@ -189,7 +189,12 @@ function dayStat(iso) {
     /* 懒加载（候补⑨）：这天明细还没拉，先用后端 daily 块预览（pre=1），点进去才拉该日块现算 */
     const dr = dailyRow(iso);
     const cc = (dr && ch !== 'ov' && dr.ch) ? (dr.ch[ch] || null) : null;
+    // daily 没有这天的行 = 当天还没结算完；这时场次回落到日清单 days[].n（与 dayCount 同源），
+    // 否则日历格会因为 n=0 被画成「无场次」——有场次却点不出东西。
+    const mf = ((ST.data && ST.data.days) || []).find(x => x && x.d === iso);
+    const mn = mf ? (mf.n || 0) : 0;
     if (dr && cc && cc.n) o = { n: dr.m || cc.n, hit: cc.hit || 0, miss: cc.n - (cc.hit || 0), jd: cc.n, pre: 1 };
+    else if (mn) o = { n: Math.max(mn, dr ? (dr.m || 0) : 0), hit: 0, miss: 0, jd: 0, pre: 1 };
     else o = { n: dr ? (dr.m || 0) : 0, hit: 0, miss: 0, jd: 0, pre: 1 };
   } else {
     let hit = 0, miss = 0;
