@@ -164,6 +164,27 @@ def _hit(vb, fn, parse_score, ch, rec, sc):
     return True if r == "hit" else (False if r == "miss" else None)
 
 
+def _db_scores(since=None):
+    """赛果权威 = ingest/football.db facts.score（backfill 写这里）。
+
+    快照不可变、可能缺赛果（赛后才回填），display.sc 为空时用它兜底；
+    两侧都没赛果 → 仍留空（不猜）。
+    """
+    try:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from ingest import db as idb
+        c = idb.conn()
+        q, args = "SELECT fid, score FROM facts", ()
+        if since:
+            q, args = q + " WHERE date>=?", (since,)
+        out = {str(fid): (sc or "") for fid, sc in c.execute(q, args)}
+        c.close()
+        return out
+    except Exception:
+        return {}
+
+
 def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
     # 展示窗口唯一口径：config/rules.yaml 的 display.history_days（前端 meta.days 也读这里）。
     # 锚点用 generated_at（同 run 内稳定）→ 导出可复算；早于窗口的场次不导出、不展示。
@@ -175,6 +196,8 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
     rows = [p for p in (pred_doc.get("predictions") or [])
             if not (p.get("date") or "") or (p.get("date") or "") >= floor]
     jfn, jparse, jvb = _judge()
+    # 赛果兜底：快照不可变、赛后才有赛果，判定/展示统一取 db facts.score（冲突 0 场）
+    dbs = _db_scores(floor)
     out = []
     for r in rows:
         disp = r.get("display") or {}
@@ -191,7 +214,7 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
             "lg": disp.get("lg") or "",
             "h": disp.get("h") or "",
             "a": disp.get("a") or "",
-            "sc": disp.get("sc") or "",
+            "sc": (dbs.get(str(r.get("fid") or "")) or disp.get("sc") or ""),
             "bn": disp.get("bn") or "",
             "jn": disp.get("jn") or "",
             "pred": pred,

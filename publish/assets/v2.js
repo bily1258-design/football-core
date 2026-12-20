@@ -94,12 +94,21 @@ function dLabel(iso) {
   return iso.slice(5);
 }
 function chOf(r, ch) { return r[ch] || null; }
+/* 概览(ov)没有 r.ov 块: 卡片只能靠「有判定的频道块」兜底, 否则概览下不挂命中/未中章、
+   星级恒 0、方向恒显示观望 —— 历史场次只有 hk/tg 块时尤其明显(命中章整片消失) */
+function ovSynth(r) {
+  const bs = ['hk', 'bd', 'hg', 'jz', 'tg'].map(k => r && r[k]).filter(Boolean);
+  const star = bs.reduce((m, b) => Math.max(m, Number(b.star) || 0), 0);
+  const hitB = bs.find(b => b.hit != null);
+  const dirB = bs.find(b => b.d);
+  return { hit: hitB ? hitB.hit : (r.hit == null ? null : r.hit), star: star, d: (dirB && dirB.d) || r.pred || '', p: (dirB && dirB.p) || r.pp, _ov: 1 };
+}
 function probOf(ch, b) {
   if (!b) return null;
   if (ch === 'tg') return b.cov != null ? b.cov : (b.g && b.g[0] ? b.g[0][1] : null);
   if (ch === 'jz') return b.p;
   if (!b.p) return null;
-  const i = (CH[ch].dirs || []).indexOf(b.d);
+  const i = ((CH[ch] || {}).dirs || []).indexOf(b.d);
   return i >= 0 && b.p[i] != null ? b.p[i] : null;
 }
 function dirTxt(ch, d) {
@@ -490,7 +499,7 @@ function probBlocks(r) {
   return triBlock('竞足三向', '', b.p3 || [], ['主胜', '平', '客胜']);
 }
 function cardHTML(r) {
-  const b = chOf(r, ST.ch) || {};
+  const b = chOf(r, ST.ch) || (ST.ch === 'ov' ? ovSynth(r) : {});
   const rkH = ST.rank ? `<span class="rk">[${r.hr != null ? r.hr : '–'}]</span>` : '';
   const rkA = ST.rank ? `<span class="rk">[${r.ar != null ? r.ar : '–'}]</span>` : '';
   const favOn = ST.watch.has(r.id) ? 'on' : '';
