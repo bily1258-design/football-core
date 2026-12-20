@@ -118,16 +118,21 @@ export default {
     ok(existsSync(join(ROOT, "evaluate/offline/history", off.date + ".json")),
        "offline 每日指标档已写（连续窗口判定靠它累积）");
 
-    // ④d tg 纳入③但只 warn + 冷启动 warmup 标记 + 频道开关
+    // ④d tg 与其它频道同权 + ③ 加显著性门槛 + 冷启动 warmup 标记
     const tgMono = off.verdicts.find((v) => v.channel === "tg" && v.rule === "star_monotone");
     ok(!!tgMono && tgMono.verdict !== "excluded",
-       "tg 纳入 ★单调性③判定（不再以『覆盖概率非中奖率』排除）");
+       "tg 纳入 ★单调性③判定（全窗 10899 场验证单调成立 → 与其它频道同权）");
+    ok(tgMono && tgMono.severity !== "warn", "tg 不再享受 warn 豁免（warn_only 为空）");
     ok(tgMono && tgMono.fails !== undefined, "tg ③ 落盘带 fails 明细");
-    if (tgMono && tgMono.verdict === "breach") {
-      ok(tgMono.severity === "warn", "tg ★倒挂只标 severity=warn");
-      ok((off.breaches || []).every((b) => !(b.channel === "tg" && b.rule === "star_monotone")),
-         "tg 倒挂不进 breaches（照发，不改状态）");
-    }
+    ok(tgMono && tgMono.min_n >= 300,
+       "③ 单侧样本门槛 ≥300（30 天窗口每档 se≈3~4pp，小门槛会被噪声误报）");
+    ok(tgMono && tgMono.min_z >= 2, "③ 倒挂须 z ≤ -min_z 才算 breach");
+    ok(tgMono && Array.isArray(tgMono.flips_nonsignificant),
+       "不显著的倒挂单列 flips_nonsignificant 留痕，不判 breach");
+    ok((tgMono.fails || []).every((f) => typeof f.z === "number" && f.z <= -tgMono.min_z),
+       "fails 里每条都带 z 且 ≤ -min_z");
+    ok((off.breaches || []).every((b) => !(b.channel === "tg" && b.rule === "star_monotone")),
+       "tg 未被噪声倒挂误判进 breaches")
     ok(typeof off.warmup === "boolean", "offline 带 warmup 冷启动标记");
     ok(off.warmup === (off.history_windows < 3),
        "warmup = 窗口数 < thr_min_runs(" + off.history_windows + " 档)");

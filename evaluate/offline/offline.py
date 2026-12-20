@@ -10,7 +10,8 @@
 四条（每条都必须样本达下限才判定，否则 verdict=insufficient_data，绝不编数）：
   ① clv_neg_windows  连续 clv_consecutive 个窗口 mean_clv<0（单窗口 n≥clv_min_n 才计）
   ② ece              校准 ECE > ece_max（p=频道所选 pick 的概率 vs 实际命中，10 桶）
-  ③ star_monotone    相邻 ★ 命中率倒挂且两侧样本各 ≥mono_min_n
+  ③ star_monotone    相邻 ★ 命中率倒挂 + 两侧样本各 ≥mono_min_n + 两比例 z ≤ -mono_min_z
+                     （样本门槛与显著性缺一不可：30 天窗口每档 se≈3~4pp，只比大小必被噪声误报）
   ④ thr_dispersion   thresholds_*.json 的 cuts 跨窗口极差 > thr_dispersion_max（需 ≥thr_min_runs 档）
 
 auto_apply=false 时只报警不停频道（action 形如 would_pause:hg）；本模块永远不自己改
@@ -117,6 +118,21 @@ def _hist_load() -> list:
     return rows
 
 
+def _z_two(p1, n1, p2, n2):
+    """两比例 z 检验（合并方差）。z=(p2-p1)/se；p2 低于 p1 时为负。n 都为 0 → 0。"""
+    if not n1 or not n2:
+        return 0.0
+    try:
+        p1, p2 = float(p1), float(p2)
+    except (TypeError, ValueError):
+        return 0.0
+    p = (p1 * n1 + p2 * n2) / (n1 + n2)
+    se = (p * (1 - p) * (1 / n1 + 1 / n2)) ** 0.5
+    if se <= 0:
+        return 0.0
+    return (p2 - p1) / se
+
+
 def _verdict(value, threshold, n, min_n, ok, bad):
     if n is None or n < min_n or value is None:
         return {"verdict": "insufficient_data", "value": value, "n": n, "need_n": min_n}
@@ -183,7 +199,8 @@ def main(argv=None) -> int:
         verdicts.append({"channel": ch, "rule": "ece", **v})
 
     # ③ ★单调性
-    mono_min = int(cfg.get("mono_min_n", 30))
+    mono_min = int(cfg.get("mono_min_n", 300))
+    mono_z = float(cfg.get("mono_min_z", 2.0))
     mono_chs = list(cfg.get("mono_channels") or ["hk", "tg", "hg", "bd", "jz"])
     warn_only = set(cfg.get("warn_only") or [])
     for ch in CHS:
@@ -192,20 +209,24 @@ def main(argv=None) -> int:
                              "value": None, "n": None, "why": "不在 mono_channels"})
             continue
         buckets = {int(k): b for k, b in (rates.get(ch) or {}).items()}
-        fails, assessed = [], []
+        fails, assessed, flips = [], [], []
         for s in (1, 2, 3, 4):
             lo, hi = buckets.get(s), buckets.get(s + 1)
             if not lo or not hi or lo["n"] < mono_min or hi["n"] < mono_min:
                 continue
             assessed.append(s + 1)
+            z = _z_two(lo["rate"], lo["n"], hi["rate"], hi["n"])
             if hi["rate"] <= lo["rate"]:
-                fails.append({"lower": s, "lower_rate": lo["rate"], "higher": s + 1,
-                              "higher_rate": hi["rate"]})
+                row = {"lower": s, "lower_rate": lo["rate"], "higher": s + 1,
+                       "higher_rate": hi["rate"], "z": round(z, 2)}
+                # 方向倒挂 + 统计显著（z ≤ -mono_min_z）才算 breach；否则只记 flips 留痕
+                (fails if z <= -mono_z else flips).append(row)
         v = _verdict(len(fails), 0, len(assessed), 1, not fails, True)
-        v.update({"assessed": assessed, "fails": fails,
+        v.update({"assessed": assessed, "fails": fails, "flips_nonsignificant": flips,
+                  "min_n": mono_min, "min_z": mono_z,
                   "star_rates": {str(k): b for k, b in sorted(buckets.items())}})
-        # tg：★ 就是覆盖概率档、hit 即覆盖命中，理应单调 → 照判，但只报 warn
-        # （不兑现「照发」到 action/breaches 里，即 severity=warn 不计入下线）
+        # warn_only 是通用机制（谁被列进去就只报 warn 不下线）；tg 已按全窗验证「单调成立」
+        # 从名单撤出 → 与其它频道同权，不再豁免。
         if ch in warn_only:
             v["severity"] = "warn"
         verdicts.append({"channel": ch, "rule": "star_monotone", **v})

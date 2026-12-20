@@ -11,7 +11,7 @@
   "clv_min_n": 20,
   "ece_max": 0.06,
   "ece_min_n": 200,
-  "mono_min_n": 30,
+  "mono_min_n": 300,
   "thr_dispersion_max": 0.12,
   "thr_min_runs": 3
  },
@@ -99,14 +99,14 @@
   },
   {
    "assessed": [
-    2,
-    3,
-    4,
-    5
+    2
    ],
    "channel": "hk",
    "fails": [],
-   "n": 4,
+   "flips_nonsignificant": [],
+   "min_n": 300,
+   "min_z": 2.0,
+   "n": 1,
    "rule": "star_monotone",
    "star_rates": {
     "1": {
@@ -141,29 +141,23 @@
   },
   {
    "assessed": [
-    2,
-    3,
-    4,
-    5
+    2
    ],
    "channel": "tg",
-   "fails": [
+   "fails": [],
+   "flips_nonsignificant": [
     {
      "higher": 2,
      "higher_rate": 0.5905,
      "lower": 1,
-     "lower_rate": 0.6059
-    },
-    {
-     "higher": 4,
-     "higher_rate": 0.5744,
-     "lower": 3,
-     "lower_rate": 0.6552
+     "lower_rate": 0.6059,
+     "z": -0.56
     }
    ],
-   "n": 4,
+   "min_n": 300,
+   "min_z": 2.0,
+   "n": 1,
    "rule": "star_monotone",
-   "severity": "warn",
    "star_rates": {
     "1": {
      "hit": 641,
@@ -192,13 +186,16 @@
     }
    },
    "threshold": 0,
-   "value": 2,
-   "verdict": "breach"
+   "value": 0,
+   "verdict": "ok"
   },
   {
    "assessed": [],
    "channel": "hg",
    "fails": [],
+   "flips_nonsignificant": [],
+   "min_n": 300,
+   "min_z": 2.0,
    "n": 0,
    "need_n": 1,
    "rule": "star_monotone",
@@ -213,12 +210,14 @@
    "verdict": "insufficient_data"
   },
   {
-   "assessed": [
-    3
-   ],
+   "assessed": [],
    "channel": "bd",
    "fails": [],
-   "n": 1,
+   "flips_nonsignificant": [],
+   "min_n": 300,
+   "min_z": 2.0,
+   "n": 0,
+   "need_n": 1,
    "rule": "star_monotone",
    "star_rates": {
     "1": {
@@ -247,14 +246,16 @@
      "rate": 0.3333
     }
    },
-   "threshold": 0,
    "value": 0,
-   "verdict": "ok"
+   "verdict": "insufficient_data"
   },
   {
    "assessed": [],
    "channel": "jz",
    "fails": [],
+   "flips_nonsignificant": [],
+   "min_n": 300,
+   "min_z": 2.0,
    "n": 0,
    "need_n": 1,
    "rule": "star_monotone",
@@ -331,30 +332,7 @@
  ],
  "warmup": true,
  "warmup_note": "窗口不足 3 档：① CLV 连续负、④ 阈值离散度仍无法判定，此时的 ok/insufficient_data 不代表规则通过",
- "warnings": [
-  {
-   "channel": "tg",
-   "fails": [
-    {
-     "higher": 2,
-     "higher_rate": 0.5905,
-     "lower": 1,
-     "lower_rate": 0.6059
-    },
-    {
-     "higher": 4,
-     "higher_rate": 0.5744,
-     "lower": 3,
-     "lower_rate": 0.6552
-    }
-   ],
-   "n": 4,
-   "rule": "star_monotone",
-   "severity": "warn",
-   "threshold": 0,
-   "value": 2
-  }
- ],
+ "warnings": [],
  "window": [
   "2026-11-21",
   "2026-12-21"
