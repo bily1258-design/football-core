@@ -5,6 +5,11 @@
  "date": "2026-12-20",
  "history_windows": 1,
  "rule": "四条自动下线规则只报警不停频道（auto_apply 由人打开）；样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积；warn_only 频道（tg）只报 warn 不进 breaches/action，照发；auto_apply=true 时停频道由 compute.settings.channel_enabled 读 breaches 生效",
+ "star_rates_window": {
+  "days": 30,
+  "since": "2026-11-21",
+  "until": "2026-12-21"
+ },
  "status": "ok",
  "thresholds": {
   "clv_consecutive": 3,
@@ -12,6 +17,7 @@
   "ece_max": 0.06,
   "ece_min_n": 200,
   "mono_min_n": 300,
+  "mono_min_z": 2.0,
   "thr_dispersion_max": 0.12,
   "thr_min_runs": 3
  },
@@ -22,7 +28,7 @@
    "n": 1,
    "need_n": 3,
    "rule": "clv_neg_windows",
-   "value": 0.0015,
+   "value": 0.0016,
    "verdict": "insufficient_data"
   },
   {
@@ -107,6 +113,12 @@
    "min_n": 300,
    "min_z": 2.0,
    "n": 1,
+   "rates_source": "daily_cumulative",
+   "rates_window": {
+    "days": 30,
+    "since": "2026-11-21",
+    "until": "2026-12-21"
+   },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
@@ -157,6 +169,12 @@
    "min_n": 300,
    "min_z": 2.0,
    "n": 1,
+   "rates_source": "daily_cumulative",
+   "rates_window": {
+    "days": 30,
+    "since": "2026-11-21",
+    "until": "2026-12-21"
+   },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
@@ -198,6 +216,12 @@
    "min_z": 2.0,
    "n": 0,
    "need_n": 1,
+   "rates_source": "daily_cumulative",
+   "rates_window": {
+    "days": 30,
+    "since": "2026-11-21",
+    "until": "2026-12-21"
+   },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
@@ -218,6 +242,12 @@
    "min_z": 2.0,
    "n": 0,
    "need_n": 1,
+   "rates_source": "daily_cumulative",
+   "rates_window": {
+    "days": 30,
+    "since": "2026-11-21",
+    "until": "2026-12-21"
+   },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
@@ -258,6 +288,12 @@
    "min_z": 2.0,
    "n": 0,
    "need_n": 1,
+   "rates_source": "daily_cumulative",
+   "rates_window": {
+    "days": 30,
+    "since": "2026-11-21",
+    "until": "2026-12-21"
+   },
    "rule": "star_monotone",
    "star_rates": {
     "1": {

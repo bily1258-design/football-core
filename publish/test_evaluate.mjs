@@ -136,6 +136,24 @@ export default {
     ok(typeof off.warmup === "boolean", "offline 带 warmup 冷启动标记");
     ok(off.warmup === (off.history_windows < 3),
        "warmup = 窗口数 < thr_min_runs(" + off.history_windows + " 档)");
+
+    // ④e ③ 的判定窗口 = ledger 日档全量累积（不是 30 天展示窗口）
+    ok(off.verdicts.filter((v) => v.rule === "star_monotone")
+        .every((v) => v.rates_source === "daily_cumulative" || v.rates_source === "display_window"),
+       "③ 每条 verdict 标明命中率取样窗口 rates_source");
+    const starWin = off.star_rates_window || {};
+    ok(starWin.days >= 30 && starWin.since && starWin.until,
+       "star_rates_window 记录累积日档数(" + starWin.days + " 档 " + starWin.since + "~" + starWin.until + ")");
+    const hkMono = off.verdicts.find((v) => v.channel === "hk" && v.rule === "star_monotone");
+    ok(hkMono && hkMono.rates_source === "daily_cumulative",
+       "③ 用 daily_cumulative（展示窗口只管前端，判定窗口随日档增长）");
+    ok(hkMono && Array.isArray(hkMono.assessed) && hkMono.assessed.length >= 1,
+       "hk ③ 至少有一对相邻 ★ 达门槛被真判（assessed " + JSON.stringify(hkMono.assessed) + "）");
+    const hgMono = off.verdicts.find((v) => v.channel === "hg" && v.rule === "star_monotone");
+    ok(hgMono && hgMono.verdict === "insufficient_data",
+       "hg 每档 n<min_n → 如实落 insufficient_data（不是 ok）");
+    ok(off.thresholds.mono_min_n >= 300 && off.thresholds.mono_min_z >= 2,
+       "offline.json thresholds 落盘 mono_min_n/mono_min_z");
     if (off.warmup) ok(typeof off.warmup_note === "string" && off.warmup_note.length > 0,
       "窗口不足时写明哪两条规则还判不了");
     ok(Array.isArray(off.warnings), "offline 落盘单列 warnings（warn 级不进 breaches）");

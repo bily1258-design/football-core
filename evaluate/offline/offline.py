@@ -37,6 +37,7 @@ REPORTS = ROOT / "evaluate" / "backtest" / "reports"
 OUT = ROOT / "evaluate" / "offline" / "offline.json"
 HIST = ROOT / "evaluate" / "offline" / "history"
 CHS = ("hk", "tg", "hg", "bd", "jz")
+DAILY = ROOT / "evaluate" / "ledger" / "daily"
 
 
 def _cfg() -> dict:
@@ -116,6 +117,41 @@ def _hist_load() -> list:
         d["_date"] = f.stem
         rows.append(d)
     return rows
+
+
+def _daily_star_rates():
+    """③ 专用：★ 分档命中率按 evaluate/ledger/daily/*.json 全量累积（一天一档只写一次、不可变）。
+
+    ③ 是「统计规律」判定，用 30 天展示窗口会让样本永远攒不起来（每档 n≈150~450、se≈3~4pp，
+    永远判不了）；展示窗口只管前端展示期，判定窗口该随日档增长。返回 ({ch:{star:{n,hit,rate}}}, meta)。
+    """
+    agg, days, d0, d1 = {}, 0, None, None
+    for f in sorted(DAILY.glob("*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        bcs = d.get("by_channel_star") or {}
+        if not bcs:
+            continue
+        days += 1
+        d0 = d0 or f.stem
+        d1 = f.stem
+        for ch, buckets in bcs.items():
+            for k, b in (buckets or {}).items():
+                key = str(k).replace("star", "")
+                if not key.isdigit():
+                    continue
+                hit, miss = int(b.get("hit") or 0), int(b.get("miss") or 0)
+                if hit + miss == 0:
+                    continue
+                a = agg.setdefault(ch, {}).setdefault(int(key), {"hit": 0, "n": 0})
+                a["hit"] += hit
+                a["n"] += hit + miss
+    for b in agg.values():
+        for v in b.values():
+            v["rate"] = round(v["hit"] / v["n"], 4) if v["n"] else None
+    return agg, {"days": days, "since": d0, "until": d1}
 
 
 def _z_two(p1, n1, p2, n2):
@@ -203,12 +239,19 @@ def main(argv=None) -> int:
     mono_z = float(cfg.get("mono_min_z", 2.0))
     mono_chs = list(cfg.get("mono_channels") or ["hk", "tg", "hg", "bd", "jz"])
     warn_only = set(cfg.get("warn_only") or [])
+    cum, cum_meta = _daily_star_rates()
     for ch in CHS:
         if ch not in mono_chs:      # 只有显式从 mono_channels 摘掉的频道才不判
             verdicts.append({"channel": ch, "rule": "star_monotone", "verdict": "excluded",
                              "value": None, "n": None, "why": "不在 mono_channels"})
             continue
-        buckets = {int(k): b for k, b in (rates.get(ch) or {}).items()}
+        # 判定窗口 = 全部日档累积（不是 30 天展示窗口）；日档缺失才退回窗口现算
+        if (cum.get(ch)):
+            buckets = {int(k): b for k, b in cum[ch].items()}
+            rsrc = "daily_cumulative"
+        else:
+            buckets = {int(k): b for k, b in (rates.get(ch) or {}).items()}
+            rsrc = "display_window"
         fails, assessed, flips = [], [], []
         for s in (1, 2, 3, 4):
             lo, hi = buckets.get(s), buckets.get(s + 1)
@@ -223,7 +266,8 @@ def main(argv=None) -> int:
                 (fails if z <= -mono_z else flips).append(row)
         v = _verdict(len(fails), 0, len(assessed), 1, not fails, True)
         v.update({"assessed": assessed, "fails": fails, "flips_nonsignificant": flips,
-                  "min_n": mono_min, "min_z": mono_z,
+                  "min_n": mono_min, "min_z": mono_z, "rates_source": rsrc,
+                  "rates_window": cum_meta if rsrc == "daily_cumulative" else None,
                   "star_rates": {str(k): b for k, b in sorted(buckets.items())}})
         # warn_only 是通用机制（谁被列进去就只报 warn 不下线）；tg 已按全窗验证「单调成立」
         # 从名单撤出 → 与其它频道同权，不再豁免。
@@ -259,7 +303,9 @@ def main(argv=None) -> int:
         "window": [since, until],
         "auto_apply": auto,
         "thresholds": {k: cfg.get(k) for k in ("clv_consecutive", "clv_min_n", "ece_max", "ece_min_n",
-                                               "mono_min_n", "thr_dispersion_max", "thr_min_runs")},
+                                               "mono_min_n", "mono_min_z", "thr_dispersion_max",
+                                               "thr_min_runs")},
+        "star_rates_window": cum_meta,
         "history_windows": len(hist),
         "warmup": warmup,
         "warmup_note": ("窗口不足 %d 档：① CLV 连续负、④ 阈值离散度仍无法判定，"
