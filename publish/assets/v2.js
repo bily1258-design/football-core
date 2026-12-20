@@ -63,7 +63,8 @@ const ST = {
   showWatch: LS.get('v2_showWatch', 1) === 1,   // 观望场次默认显示(取消原「回避=隐藏」功能, 只作标注), 可手动收起
   par: { chan: 'hg', n: 4, sel: [], view: '' },
   pvSnap: {},
-  partial: false,   // true = 只拿到首屏小包(v2_boot.json), 历史明细还在路上
+  partial: false,   // true = 历史日块还没补齐（首屏只吃了近 2 日）
+  dayLoad: null,    // {total, loaded, fail} 按日分块进度（候补⑥）
   openId: null
 };
 let _calMonth = null;
@@ -350,8 +351,10 @@ function ovChartHTML() {
   const ch = ST.ch;
   if (ST.partial) {   // 首屏小包只有近 2 日历史, 14 天曲线要等全量包, 先别画出半截
     return ST.slow
-      ? '<div class="ov-chart-head"><b>近 14 天命中率</b><small>全量数据还没到位（网络慢）· 下拉刷新可重试；下方当日判定不受影响</small></div>'
-      : '<div class="ov-chart-head"><b>近 14 天命中率</b><small>历史明细载入中…</small></div>';
+      ? '<div class="ov-chart-head"><b>近 14 天命中率</b><small>历史日块还没到位（网络慢或部分日失败）· 下拉刷新可重试；下方当日判定不受影响</small></div>'
+      : '<div class="ov-chart-head"><b>近 14 天命中率</b><small>历史明细载入中…'
+        + ((ST.dayLoad && ST.dayLoad.total) ? ('（已载入 ' + ST.dayLoad.loaded + '/' + ST.dayLoad.total + ' 日）') : '')
+        + '</small></div>';
   }
   if (ST.fullFail) {
     return '<div class="ov-chart-head"><b>近 14 天命中率</b><small>全量数据拉取失败 · 近 14 天明细不可用（下拉刷新重试）</small></div>';
@@ -1167,6 +1170,42 @@ async function boot() {
     try { return await r.json(); } catch (e) { return null; }
   };
 
+  // 按日分块补齐历史（候补⑥）：返回 {total, loaded, fail}；老出口无清单 → null（走全量包）
+  const _loadDays = async () => {
+    const man = (ST.data && ST.data.days) || null;
+    if (!man || !man.length) return null;
+    const have = {};
+    for (const m of (ST.data.matches || [])) have[m.d] = 1;
+    const todo = man.filter((x) => x && x.d && !have[x.d]);
+    ST.dayLoad = { total: man.length, loaded: man.length - todo.length, fail: 0 };
+    const BATCH = 4;
+    for (let i = 0; i < todo.length; i += BATCH) {
+      const part = todo.slice(i, i + BATCH);
+      const got = await Promise.all(part.map(async (x) => {
+        try {
+          const r = await fetch('data/v2_day/' + encodeURIComponent(x.d) + '.json?v=' + (x.sha || ''), { cache: 'force-cache' });
+          if (!r || !r.ok) return null;
+          const j = await r.json();
+          return (j && j.matches) || null;
+        } catch (e) { return null; }
+      }));
+      for (let k = 0; k < part.length; k++) {
+        const arr = got[k];
+        if (!arr) { ST.dayLoad.fail++; continue; }
+        for (const m of arr) ST.data.matches.push(m);
+        ST.dayLoad.loaded++;
+      }
+      ST.data.matches.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)));
+      for (const k in dayStatCache) delete dayStatCache[k];
+      ST.partial = ST.dayLoad.fail > 0 || ST.dayLoad.loaded < ST.dayLoad.total;
+      if (ST.data.matches.length && ST.data.meta) ST.data.meta.count = ST.data.matches.length;
+      const _y = window.scrollY;
+      try { render(); } catch (e) {}
+      if (_y) window.scrollTo(0, _y);
+    }
+    return ST.dayLoad;
+  };
+
   const _failLoad = () => {
     $('#grid').innerHTML = '<div class="empty" role="alert"><div class="glyph">⚠</div><b>数据加载失败</b><p>数据文件是本机生成的 docs/data/v2.json；可重试，仍失败请检查数据是否已生成。</p><p><button type="button" onclick="location.reload()">重新加载</button></p></div>';
   };
@@ -1202,7 +1241,18 @@ async function boot() {
   // 12 秒还没补齐全量包 → 把「载入中」换成可读的慢网提示（不是常驻占位）
   setTimeout(() => { if (ST.partial) { ST.slow = true; try { render(); } catch (e) {} } }, 12000);
 
-  // ② 全量大包到位：补齐历史日/日历/近14天，再画一次并保持滚动位置
+  // ② 历史日按需补齐（候补⑥ 2026-12-20）：不再等 1.4MB 全量包 —— 清单 data/v2_days.json
+  //    已经塞在首屏包里，逐日拉 data/v2_day/<d>.json?v=<sha>（每块 ~54KB，按日独立缓存，
+  //    sha 变了才重下），每 4 日一批落盘即重画、保持滚动位置。老出口没有 v2_day/ → 回退全量包。
+  const _dy = booted ? await _loadDays() : null;
+  if (_dy) {
+    ST.partial = _dy.fail > 0;                                  // 有日块没下来 → 曲线仍别画半截
+    if (_dy.fail > 0) ST.slow = true;
+    for (const k in dayStatCache) delete dayStatCache[k];
+    if (!booted) await firstPaint();
+    else { const _y = window.scrollY; render(); if (_y) window.scrollTo(0, _y); }
+  } else {
+  // ②' 老全量包路径（出口没有 v2_day/ 时的兜底）
   const full = await _loadFull();
   if (full) {
     ST.data = full;
@@ -1218,6 +1268,7 @@ async function boot() {
     ST.partial = false;
     ST.fullFail = true;
     try { render(); } catch (e) {}
+  }
   }
 
   const id = qs('id');

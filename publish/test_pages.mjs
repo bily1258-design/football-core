@@ -59,8 +59,31 @@ export default {
     ok((boot.matches || []).length <= (doc.matches || []).length, "首屏包不大于全量");
     ok(boot.meta && boot.meta.count === doc.meta.count, "首屏包沿用同一 meta.count");
 
+    // ③b 按日分块（候补⑥）：一天一档 data/v2_day/<d>.json + 清单 data/v2_days.json
+    const man = JSON.parse(readFileSync(join(pages, "data", "v2_days.json"), "utf8"));
+    const daySum = {};
+    for (const m of doc.matches || []) daySum[m.d] = (daySum[m.d] || 0) + 1;
+    ok(man.manifest === true && Array.isArray(man.days) && man.days.length > 1, "v2_days.json 有清单");
+    ok(man.total === (doc.matches || []).length, "清单 total = 全量场次数");
+    ok(man.days.every((e) => daySum[e.d] === e.n), "清单各日 n 与 v2.json 一致");
+    ok(Object.keys(daySum).every((d) => man.days.some((e) => e.d === d)), "v2.json 每日都在清单里");
+    ok(man.days.reduce((a, e) => a + e.n, 0) === man.total, "各日 n 之和 = total");
+    for (const e of man.days) {
+      const b = readFileSync(join(pages, "data", "v2_day", e.d + ".json"));
+      ok(sha(b).slice(0, 12) === e.sha, "v2_day/" + e.d + ".json sha 对得上清单");
+      const o = JSON.parse(b.toString("utf8"));
+      ok(o.d === e.d && o.n === e.n && o.matches.length === e.n, "v2_day/" + e.d + ".json 自洽");
+    }
+    ok(JSON.stringify(boot.days) === JSON.stringify(man.days), "首屏包 days 清单与 v2_days.json 同");
+
+    // ③c 前端按日按需加载（老出口无 v2_day/ 时回退全量包）
+    const js = readFileSync(join(pages, "v2.js"), "utf8");
+    ok(js.includes("data/v2_day/") && js.includes("_loadDays"), "v2.js 按日拉块");
+    ok(js.includes("ST.data.days") && js.includes("_loadFull"), "v2.js 保留无清单时回退全量包");
+    ok(js.includes("dayLoad"), "v2.js 暴露按日进度 dayLoad");
+
     // ④ 无本机绝对路径
-    for (const f of FRONT.concat(["data/v2.json", "data/v2_boot.json", "data/v2_stamp.json"])) {
+    for (const f of FRONT.concat(["data/v2.json", "data/v2_boot.json", "data/v2_stamp.json", "data/v2_days.json", "data/v2_day/" + man.days[0].d + ".json"])) {
       const t = readFileSync(join(pages, f), "utf8");
       ok(!t.includes("/data/data/com.termux") && !t.includes("/home/"),
         `${f} 无本机绝对路径`);
@@ -70,7 +93,7 @@ export default {
     const tmp = mkdtempSync(join(tmpdir(), "fcpages_t_"));
     try {
       execFileSync("python3", [P("publish", "gen_pages.py"), "--out", tmp], { cwd: ROOT });
-      for (const f of FRONT.concat(["data/v2.json", "data/v2_boot.json", "data/v2_stamp.json"])) {
+      for (const f of FRONT.concat(["data/v2.json", "data/v2_boot.json", "data/v2_stamp.json", "data/v2_days.json", "data/v2_day/" + man.days[0].d + ".json"])) {
         ok(sha(readFileSync(join(tmp, f))) === sha(readFileSync(join(pages, f))),
           `重跑逐字节一致: ${f}`);
       }

@@ -33,6 +33,7 @@ V2_DEF = DIST / "product" / "v2.json"
 OUT_DEF = DIST / "pages"
 FRONT = ("index.html", "v2.html", "v2.js", "v2.css")
 BOOT_KEEP_DAYS = 1          # 首屏小包保留「昨天起」的场次（老前端口径）
+DAY_DIR = "v2_day"          # 按日分块目录（候补⑥：前端按需逐日拉，不再吃 1.4MB 全量包）
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -59,6 +60,21 @@ def dump(o: dict) -> str:
     return json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 
 
+def build_days(doc: dict) -> list[dict]:
+    """按日分块（候补⑥）：一天一档 data/v2_day/<d>.json（该日 matches 数组 + d/n）。
+    只搬 v2.json 里的 matches，不重算任何字段。"""
+    buckets: dict[str, list] = {}
+    for m in doc.get("matches") or []:
+        buckets.setdefault(m.get("d") or "", []).append(m)
+    out: list[dict] = []
+    for d in sorted(buckets, reverse=True):
+        arr = buckets[d]
+        body = dump({"d": d, "n": len(arr), "matches": arr})
+        out.append({"d": d, "n": len(arr),
+                    "sha": sha12(body.encode("utf-8")), "body": body})
+    return out
+
+
 def check(doc: dict, out: Path) -> list[str]:
     """出口自检：结构齐、指纹对、前端资源齐、无本机绝对路径。"""
     errs: list[str] = []
@@ -81,6 +97,33 @@ def check(doc: dict, out: Path) -> list[str]:
         errs.append("v2_boot.json 缺 partial=true")
     if len(boot.get("matches") or []) > len(d2.get("matches") or []):
         errs.append("v2_boot.json 场次数超过全量")
+    # 按日分块（候补⑥）：清单/分块/首屏包三处必须严丝合缝
+    manp = out / "data" / "v2_days.json"
+    if not manp.exists():
+        errs.append("missing data/v2_days.json")
+    else:
+        man = json.loads(manp.read_text())
+        want: dict[str, int] = {}
+        for m in d2.get("matches") or []:
+            want[m.get("d") or ""] = want.get(m.get("d") or "", 0) + 1
+        got = {e["d"]: e["n"] for e in man.get("days") or []}
+        if got != want:
+            errs.append("v2_days.json 各日场次数与 v2.json 不一致")
+        if man.get("total") != len(d2.get("matches") or []):
+            errs.append("v2_days.json total 与 matches 长度不一致")
+        for e in man.get("days") or []:
+            p = out / "data" / DAY_DIR / ("%s.json" % e["d"])
+            if not p.exists():
+                errs.append("missing data/%s/%s.json" % (DAY_DIR, e["d"]))
+                continue
+            b = p.read_bytes()
+            if sha12(b) != e["sha"]:
+                errs.append("v2_day/%s.json sha 与清单不符" % e["d"])
+            o = json.loads(b)
+            if len(o.get("matches") or []) != e["n"]:
+                errs.append("v2_day/%s.json 场次数不符" % e["d"])
+        if [e["d"] for e in (boot.get("days") or [])] != [e["d"] for e in man.get("days") or []]:
+            errs.append("v2_boot.json days 清单与 v2_days.json 不一致")
     # 串关回看：parlay_view 里出现过的每个销售日都要有对应文件
     pv = d2.get("parlay_view") or {}
     want = sorted({(n or {}).get("date") for n in (pv.get("ch") or {}).values()
@@ -111,7 +154,17 @@ def build(v2_path: Path, out: Path, today: str | None = None) -> dict:
         shutil.copyfile(ASSETS / f, out / f)
     raw = v2_path.read_bytes()
     (out / "data" / "v2.json").write_bytes(raw)
-    (out / "data" / "v2_boot.json").write_text(dump(build_boot(doc, today)), encoding="utf-8")
+    days = build_days(doc)
+    dd = out / "data" / DAY_DIR
+    dd.mkdir(parents=True, exist_ok=True)
+    for e in days:
+        (dd / ("%s.json" % e["d"])).write_text(e["body"], encoding="utf-8")
+    man = {"manifest": True, "total": sum(e["n"] for e in days),
+           "days": [{"d": e["d"], "n": e["n"], "sha": e["sha"]} for e in days]}
+    (out / "data" / "v2_days.json").write_text(dump(man), encoding="utf-8")
+    bootd = build_boot(doc, today)
+    bootd["days"] = man["days"]          # 清单塞进首屏包，省一次往返
+    (out / "data" / "v2_boot.json").write_text(dump(bootd), encoding="utf-8")
     (out / "data" / "v2_stamp.json").write_text(
         dump({"v": sha12(raw)}), encoding="utf-8")
     hist = parlay_hist_files(doc.get("parlay_view"),
