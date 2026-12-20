@@ -6,6 +6,7 @@ config/*.yaml 三个文件的 version + sha256 进入 manifest.json。
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from datetime import date, timedelta
 from functools import lru_cache
@@ -74,6 +75,38 @@ def history_since(ref=None) -> str:
     if isinstance(d, str):
         d = date.fromisoformat(d[:10])
     return (d - timedelta(days=history_days() - 1)).isoformat()
+
+
+def paused_by_offline() -> set:
+    """自动下线生效的频道集合（唯一口径 evaluate/offline/offline.json）。
+
+    只有 config/rules.yaml::offline.auto_apply=true 且该频道有 actionable breach 才算停，
+    且离线执行体自己不写任何生产配置——这里只是把它的结论读进开关判定。
+    """
+    off = CFG.get("offline") or {}
+    if not off.get("auto_apply"):
+        return set()
+    p = ROOT / "evaluate" / "offline" / "offline.json"
+    if not p.exists():
+        return set()
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return set()
+    return {b.get("channel") for b in (d.get("breaches") or []) if b.get("channel")}
+
+
+def channel_enabled(ch: str) -> bool:
+    """频道是否出单。两处开关叠加后唯一判定：channels.yaml::<ch>.enabled ∧ 未被自动下线停掉。"""
+    cfg = (CFG.get("channels") or {}).get(ch) or {}
+    if cfg.get("enabled") is False:
+        return False
+    return ch not in paused_by_offline()
+
+
+def disabled_channels(chs=("hk", "tg", "hg", "bd", "jz")) -> list:
+    """被关掉/被停的频道清单（审计用，落 manifest 与 predictions.meta）。"""
+    return [ch for ch in chs if not channel_enabled(ch)]
 
 
 def emit_flag(name: str, default: bool = False) -> bool:

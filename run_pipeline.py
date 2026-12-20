@@ -102,6 +102,7 @@ def stage_compute(m, since, until, channels, pred_since=None):
     无跨日信息 → 无前视偏差）；组串腿仍然只取 since 之后的场次，历史日不进球票。
     """
     from compute.predict import parlay, pipeline
+    from compute.settings import disabled_channels
 
     ps = pred_since or since
     facts = []
@@ -123,6 +124,8 @@ def stage_compute(m, since, until, channels, pred_since=None):
         "summary": pipeline.summarize(preds),
         "legs_ok": len(legs),
         "legs_dropped": dropped,
+        # 频道开关（channels.yaml::enabled ∧ 未被自动下线停掉）→ 关掉的频道不在 predictions 里
+        "disabled_channels": disabled_channels(tuple(channels)),
         "predictions": preds,
     }
     out = ROOT / "dist" / "predictions.json"

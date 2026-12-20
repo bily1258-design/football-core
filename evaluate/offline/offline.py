@@ -184,12 +184,12 @@ def main(argv=None) -> int:
 
     # ③ ★单调性
     mono_min = int(cfg.get("mono_min_n", 30))
-    mono_chs = list(cfg.get("mono_channels") or ["hk", "hg", "bd", "jz"])
+    mono_chs = list(cfg.get("mono_channels") or ["hk", "tg", "hg", "bd", "jz"])
+    warn_only = set(cfg.get("warn_only") or [])
     for ch in CHS:
-        if ch not in mono_chs:      # tg 的概率是覆盖概率、已定性「不单调照发」→ ③ 不判它
+        if ch not in mono_chs:      # 只有显式从 mono_channels 摘掉的频道才不判
             verdicts.append({"channel": ch, "rule": "star_monotone", "verdict": "excluded",
-                             "value": None, "n": None,
-                             "why": "覆盖概率非中奖率，已定性不单调照发"})
+                             "value": None, "n": None, "why": "不在 mono_channels"})
             continue
         buckets = {int(k): b for k, b in (rates.get(ch) or {}).items()}
         fails, assessed = [], []
@@ -204,6 +204,10 @@ def main(argv=None) -> int:
         v = _verdict(len(fails), 0, len(assessed), 1, not fails, True)
         v.update({"assessed": assessed, "fails": fails,
                   "star_rates": {str(k): b for k, b in sorted(buckets.items())}})
+        # tg：★ 就是覆盖概率档、hit 即覆盖命中，理应单调 → 照判，但只报 warn
+        # （不兑现「照发」到 action/breaches 里，即 severity=warn 不计入下线）
+        if ch in warn_only:
+            v["severity"] = "warn"
         verdicts.append({"channel": ch, "rule": "star_monotone", **v})
 
     # ④ 前向阈值离散度
@@ -220,8 +224,13 @@ def main(argv=None) -> int:
         v = _verdict(disp, disp_max, len(runs), min_runs, (disp or 0) <= disp_max, True)
         verdicts.append({"channel": ch, "rule": "thr_dispersion", **v})
 
-    breaches = [v for v in verdicts if v["verdict"] == "breach"]
+    # severity=warn 的（tg 单调性）只报警不改任何状态：不进 breaches、不进 action、不停频道
+    breaches = [v for v in verdicts if v["verdict"] == "breach" and v.get("severity") != "warn"]
+    warnings = [v for v in verdicts if v["verdict"] == "breach" and v.get("severity") == "warn"]
     auto = bool(cfg.get("auto_apply", False))
+    # 冷启动标记：① 与 ④ 要跨 thr_min_runs 个窗口才有判定意义，窗口不够时整份离线体是"未热身"
+    min_runs_w = int(cfg.get("thr_min_runs", 3))
+    warmup = len(hist) < min_runs_w
     chans_hit = sorted({v["channel"] for v in breaches})
     body = {
         "status": "ok",
@@ -231,13 +240,21 @@ def main(argv=None) -> int:
         "thresholds": {k: cfg.get(k) for k in ("clv_consecutive", "clv_min_n", "ece_max", "ece_min_n",
                                                "mono_min_n", "thr_dispersion_max", "thr_min_runs")},
         "history_windows": len(hist),
+        "warmup": warmup,
+        "warmup_note": ("窗口不足 %d 档：① CLV 连续负、④ 阈值离散度仍无法判定，"
+                        "此时的 ok/insufficient_data 不代表规则通过" % min_runs_w) if warmup else "已过热身期",
         "verdicts": verdicts,
         "breaches": [{k: b.get(k) for k in ("channel", "rule", "value", "threshold", "n")}
                      for b in breaches],
+        "warnings": [{k: w.get(k) for k in ("channel", "rule", "value", "threshold", "n",
+                                            "severity", "fails")}
+                     for w in warnings],
         "action": ("none" if not breaches else
                    ("paused:" + ",".join(chans_hit) if auto else "would_pause:" + ",".join(chans_hit))),
         "rule": ("四条自动下线规则只报警不停频道（auto_apply 由人打开）；"
-                 "样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积"),
+                 "样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积；"
+                 "warn_only 频道（tg）只报 warn 不进 breaches/action，照发；"
+                 "auto_apply=true 时停频道由 compute.settings.channel_enabled 读 breaches 生效"),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(body, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")

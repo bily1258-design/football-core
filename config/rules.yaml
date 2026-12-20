@@ -84,6 +84,8 @@ offline:
   ece_max: 0.06            # ② 校准 ECE 上限
   ece_min_n: 200           # ECE 样本下限
   mono_min_n: 30           # ③ ★单调性：相邻星级两侧各自的最小样本
-  mono_channels: [hk, hg, bd, jz]   # tg 的概率是「覆盖概率」非中奖率，已定性「不单调照发」→ 不参与③
+  mono_channels: [hk, tg, hg, bd, jz]  # ③ 参与判定的频道（tg 也在内：tg 的 ★ 就是覆盖概率档、hit 即覆盖命中，理应单调）
+  warn_only: [tg]          # ★ 落在这里的频道：③ 只报 warn（severity=warn，不计入 breaches/action）→ 兑现「tg 不单调照发」
+  auto_apply_channel: true # 说明：auto_apply=true 时停频道走 compute.settings.channel_enabled（读 offline.json breach），执行体本身不写生产配置
   thr_dispersion_max: 0.12 # ④ 前向阈值离散度（cuts 跨窗口极大-极差）上限
   thr_min_runs: 3          # ④ 至少跨 3 个窗口才判定

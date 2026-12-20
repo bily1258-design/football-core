@@ -118,6 +118,31 @@ export default {
     ok(existsSync(join(ROOT, "evaluate/offline/history", off.date + ".json")),
        "offline 每日指标档已写（连续窗口判定靠它累积）");
 
+    // ④d tg 纳入③但只 warn + 冷启动 warmup 标记 + 频道开关
+    const tgMono = off.verdicts.find((v) => v.channel === "tg" && v.rule === "star_monotone");
+    ok(!!tgMono && tgMono.verdict !== "excluded",
+       "tg 纳入 ★单调性③判定（不再以『覆盖概率非中奖率』排除）");
+    ok(tgMono && tgMono.fails !== undefined, "tg ③ 落盘带 fails 明细");
+    if (tgMono && tgMono.verdict === "breach") {
+      ok(tgMono.severity === "warn", "tg ★倒挂只标 severity=warn");
+      ok((off.breaches || []).every((b) => !(b.channel === "tg" && b.rule === "star_monotone")),
+         "tg 倒挂不进 breaches（照发，不改状态）");
+    }
+    ok(typeof off.warmup === "boolean", "offline 带 warmup 冷启动标记");
+    ok(off.warmup === (off.history_windows < 3),
+       "warmup = 窗口数 < thr_min_runs(" + off.history_windows + " 档)");
+    if (off.warmup) ok(typeof off.warmup_note === "string" && off.warmup_note.length > 0,
+      "窗口不足时写明哪两条规则还判不了");
+    ok(Array.isArray(off.warnings), "offline 落盘单列 warnings（warn 级不进 breaches）");
+
+    // 频道唯一开关：channels.yaml::enabled + 自动下线停用（现均开)
+    const chYaml = readFileSync(join(ROOT, "config/channels.yaml"), "utf8");
+    const nEnabled = (chYaml.match(/^\s+enabled: true$/gm) || []).length;
+    ok(nEnabled === 5, "channels.yaml 五个频道都有 enabled 开关（现全开，" + nEnabled + "/5）");
+    const predDoc = J("dist/predictions.json");
+    ok(Array.isArray(predDoc.disabled_channels) && predDoc.disabled_channels.length === 0,
+       "predictions.disabled_channels 为空（无频道被关/被停）");
+
     // ⑤ 影子只读源码不得 import 生产写端
     const srcAll = mods.map((m) => readFileSync(m, "utf8")).join("\n");
     ok(!/from\s+publish|import\s+publish/.test(srcAll), "evaluate 不 import publish（旁路隔离）");

@@ -4,7 +4,7 @@
  "breaches": [],
  "date": "2026-12-20",
  "history_windows": 1,
- "rule": "四条自动下线规则只报警不停频道（auto_apply 由人打开）；样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积",
+ "rule": "四条自动下线规则只报警不停频道（auto_apply 由人打开）；样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积；warn_only 频道（tg）只报 warn 不进 breaches/action，照发；auto_apply=true 时停频道由 compute.settings.channel_enabled 读 breaches 生效",
  "status": "ok",
  "thresholds": {
   "clv_consecutive": 3,
@@ -140,12 +140,60 @@
    "verdict": "ok"
   },
   {
+   "assessed": [
+    2,
+    3,
+    4,
+    5
+   ],
    "channel": "tg",
-   "n": null,
+   "fails": [
+    {
+     "higher": 2,
+     "higher_rate": 0.5905,
+     "lower": 1,
+     "lower_rate": 0.6059
+    },
+    {
+     "higher": 4,
+     "higher_rate": 0.5744,
+     "lower": 3,
+     "lower_rate": 0.6552
+    }
+   ],
+   "n": 4,
    "rule": "star_monotone",
-   "value": null,
-   "verdict": "excluded",
-   "why": "覆盖概率非中奖率，已定性不单调照发"
+   "severity": "warn",
+   "star_rates": {
+    "1": {
+     "hit": 641,
+     "n": 1058,
+     "rate": 0.6059
+    },
+    "2": {
+     "hit": 274,
+     "n": 464,
+     "rate": 0.5905
+    },
+    "3": {
+     "hit": 95,
+     "n": 145,
+     "rate": 0.6552
+    },
+    "4": {
+     "hit": 139,
+     "n": 242,
+     "rate": 0.5744
+    },
+    "5": {
+     "hit": 92,
+     "n": 151,
+     "rate": 0.6093
+    }
+   },
+   "threshold": 0,
+   "value": 2,
+   "verdict": "breach"
   },
   {
    "assessed": [],
@@ -279,6 +327,32 @@
    "rule": "thr_dispersion",
    "value": null,
    "verdict": "insufficient_data"
+  }
+ ],
+ "warmup": true,
+ "warmup_note": "窗口不足 3 档：① CLV 连续负、④ 阈值离散度仍无法判定，此时的 ok/insufficient_data 不代表规则通过",
+ "warnings": [
+  {
+   "channel": "tg",
+   "fails": [
+    {
+     "higher": 2,
+     "higher_rate": 0.5905,
+     "lower": 1,
+     "lower_rate": 0.6059
+    },
+    {
+     "higher": 4,
+     "higher_rate": 0.5744,
+     "lower": 3,
+     "lower_rate": 0.6552
+    }
+   ],
+   "n": 4,
+   "rule": "star_monotone",
+   "severity": "warn",
+   "threshold": 0,
+   "value": 2
   }
  ],
  "window": [

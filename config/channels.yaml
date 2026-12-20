@@ -1,11 +1,15 @@
 # config/channels.yaml — 频道定义唯一来源（池 → 玩法 → 评星 → 面板键）
-version: "1.0.1"
-updated: "2026-12-17"
+version: "1.0.2"
+updated: "2026-12-20"
 
 rule: "各频道独立重算，命中率不跨频道合并；覆盖概率 ≠ 中奖率"
 
+# enabled 是频道唯一开关（compute.settings.channel_enabled 读它）：false → 生产 predict 不再出该频道单。
+# 自动下线（evaluate/offline）在 auto_apply=true 时也走同一个开关判定（不写本文件，只经 offline.json breach 生效）。
+
 channels:
   hk:
+    enabled: true
     name: "HKJC 主客和"
     market: 1x2
     pool: hkjc
@@ -14,6 +18,7 @@ channels:
     stars: hk
     edge: market
   tg:
+    enabled: true
     name: "总进球"
     market: total_goals
     pool: hkjc
@@ -21,6 +26,7 @@ channels:
     panel_key: goals
     stars: tg
   bd:
+    enabled: true
     name: "北单 让球胜平负"
     market: handicap_3way
     pool: beidan
@@ -28,6 +34,7 @@ channels:
     panel_key: bd
     stars: bd
   hg:
+    enabled: true
     name: "胜负过关"
     market: 2way_half
     pool: hkjc
@@ -36,6 +43,7 @@ channels:
     stars: hg
     edge: none   # 仅用 1x2 推 λ 时对让球盘无 edge（T=4, logloss 0.6931≈硬币）→ 不入串关、仅参考
   jz:
+    enabled: true
     name: "竞足 让球"
     market: handicap_3way
     pool: jingcai

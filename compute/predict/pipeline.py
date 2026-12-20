@@ -14,13 +14,21 @@ from pathlib import Path
 
 from compute.predict import channels as ch_mod
 from compute.predict import parlay
-from compute.settings import CFG, ROOT
+from compute.settings import CFG, ROOT, channel_enabled, disabled_channels
 
 
 def run(facts, channels=("hk", "tg", "hg", "bd", "jz")):
+    """生产出单唯一入口：先过频道开关（channels.yaml::enabled ∧ 未被自动下线停掉），
+    关掉的频道不再出单——calibration/backtest 直调 predict_fact，不受开关影响。"""
+    live = tuple(c for c in channels if channel_enabled(c))
     out = []
     for f in facts:
-        out.append(ch_mod.predict_fact(f, channels=channels))
+        pr = ch_mod.predict_fact(f, channels=live)
+        sk = pr.setdefault("skipped", {})
+        for c in channels:
+            if c not in live:
+                sk[c] = "channel_disabled"
+        out.append(pr)
     return out
 
 
@@ -64,6 +72,7 @@ def main(argv=None):
         "summary": summarize(preds),
         "legs_ok": len(legs),
         "legs_dropped": dropped,
+        "disabled_channels": disabled_channels(tuple(a.channels.split(","))),
         "predictions": preds,
     }
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
