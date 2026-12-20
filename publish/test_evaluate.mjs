@@ -53,6 +53,31 @@ export default {
     ok(typeof rep.note === "string" && rep.note.length > 0, "shadow 报告写明只读口径");
     ok(rep.variant && rep.prod && rep.shadow, "shadow 报告分 prod/shadow 两栏");
     ok(!!(rep.verdict && typeof rep.verdict === "object"), "shadow 报告带 verdict 数字");
+    // 候补⑦：shadow 按日归档（一天一档 · 只写一次 · 终档不可变 · 终档默认不重算）
+    ok(Array.isArray(rep.daily) && rep.daily.length >= 1,
+       "shadow 落按日归档 daily（" + (rep.daily && rep.daily.length) + " 档）");
+    ok(Array.isArray(rep.daily_drift) && rep.daily_drift.length === 0,
+       "shadow 日档无漂移（终档不可变，只记不覆盖）");
+    ok(Array.isArray(rep.daily_window) && /^\d{4}-\d{2}-\d{2}$/.test(rep.daily_window[0]),
+       "shadow 写明日档窗口 (" + (rep.daily_window || []).join("~") + ")");
+    ok(rep.daily.every((e) => ["written", "updated", "same", "drift", "skipped"].includes(e.recheck)),
+       "shadow daily.recheck 合法");
+    ok(rep.daily.every((e) => existsSync(join(ROOT, "evaluate/shadow/daily/" + e.file))),
+       "shadow 日档文件逐个存在");
+    const shDay = J("evaluate/shadow/daily/" + rep.daily[rep.daily.length - 1].file);
+    ok(shDay.date === rep.daily[rep.daily.length - 1].file.slice(0, 10)
+       && typeof shDay.final === "boolean", "shadow 日档自带 date 与 final 旗标");
+    ok(!!shDay.prod && !!shDay.shadow && shDay.prod.n === shDay.shadow.n
+       && typeof shDay.prod.logloss === "number" && typeof shDay.shadow.logloss === "number",
+       "shadow 日档 prod/shadow 同 n 且都有 logloss");
+    const shVerdictOk = shDay.verdict === null
+      ? shDay.prod === null
+      : typeof shDay.verdict.shadow_better_on_logloss === "boolean";
+    ok(typeof shDay.rule === "string" && /只读/.test(shDay.rule) && shVerdictOk,
+       "shadow 日档带只读口径与 verdict 结论位");
+    ok(typeof rep.daily_note === "string" && /--rebuild-daily/.test(rep.daily_note)
+       && /--recheck-daily/.test(rep.daily_note),
+       "shadow 日档写明 --rebuild-daily/--recheck-daily 语义");
     const cmp = J("evaluate/shadow/lambda_compare.json");
     ok(cmp.auto_apply === false, "lambda_compare.json auto_apply=false");
     ok(!!cmp.newton && !!cmp.legacy && !!cmp.delta_newton_minus_legacy, "lambda 双跑三块齐全");
