@@ -1062,6 +1062,9 @@ function render() {
   Array.from(document.querySelectorAll('#seg [data-sort]')).forEach(x => x.setAttribute('aria-pressed', x.dataset.sort === ST.sort ? 'true' : 'false'));
   $('#grid').classList.toggle('compact', document.documentElement.dataset.dense === '1');
   if (ST.openId) { const r = (ST.data.matches || []).find(x => x.id === ST.openId); if (r) $('#dBody').innerHTML = drawerHTML(r); }
+  // 日历弹层开着时跟着重画：懒加载把虚线格变实算后，弹层里不能还挂着旧态（三态只有 renderCal 知道）
+  const _cp = $('#calPop');
+  if (_cp && _cp.classList.contains && _cp.classList.contains('show')) renderCal();
   syncStick();          // 内容变化后重算吸顶高度：三层错位必须紧跟渲染
 }
 
