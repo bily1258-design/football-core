@@ -394,6 +394,35 @@ function ovChartHTML() {
     + `<text class="lbl" x="${pad}" y="${pad - 6}">100%</text>`
     + `<text class="lbl" x="${pad}" y="${pad + ih}">0%</text></svg>`;
 }
+function dailyHTML() {
+  const dy = ST.data.daily || null;
+  const rows = (dy && dy.rows) || [];
+  if (!rows.length) return '';
+  const chKey = ST.ch;
+  const head = t => `<div class="ov-chart-head"><b>近 ${rows.length} 天逐日战绩</b><small>${t}</small></div>`;
+  if (chKey === 'ov' || chKey === 'par' || chKey === 'tg') {
+    return head('该频道不统计单频道命中率 · 切 北单 / 胜负过关 / 竞足 看逐日明细');
+  }
+  const cur = dateOf(ST.date);
+  let N = 0, H = 0;
+  const body = rows.map(r => {
+    const c = (r.ch || {})[chKey] || {};
+    const n = c.n || 0, hit = c.hit || 0;
+    N += n; H += hit;
+    const rate = n ? Math.round(hit / n * 100) : null;
+    const on = (cur && cur !== 'all' && r.d === cur) ? ' on' : '';
+    return `<button class="dy-row${on}" data-d="${esc(r.d)}" title="${esc(r.d)} · 场次 ${r.m || 0} · 判定 ${n} · 命中 ${hit}">`
+      + `<span class="dy-d tabular">${esc(r.d.slice(5))}</span>`
+      + `<span class="dy-n tabular">${n || '—'}</span>`
+      + `<span class="dy-h tabular">${hit || '—'}</span>`
+      + `<span class="dy-p tabular">${rate == null ? '—' : rate + '%'}</span>`
+      + `<span class="dy-bar"><i style="width:${rate || 0}%"></i></span></button>`;
+  }).join('');
+  const tot = N ? Math.round(H / N * 100) : null;
+  return head(`${esc((CH[chKey] || {}).name || chKey)} · ★1~★5 已结算 · 判定 ${N} · 命中 ${H}${tot == null ? '' : ' · 合计 ' + tot + '%'} · 点某天看当日场次`)
+    + `<div class="dy-list"><div class="dy-row dy-head"><span class="dy-d">日期</span><span class="dy-n">判定</span>`
+    + `<span class="dy-h">命中</span><span class="dy-p">命中率</span><span class="dy-bar"></span></div>${body}</div>`;
+}
 function focusHTML() {
   const t = ST.data.today || {};
   const top = (t.top || []).filter(x => (x.star || 0) >= FOCUS_MIN_STARS).slice(0, 5);
@@ -461,6 +490,9 @@ function renderOverview() {
   let box = $('#focusBox');
   if (!box) { box = document.createElement('div'); box.id = 'focusBox'; anchor.parentNode.insertBefore(box, anchor.nextSibling); }
   box.innerHTML = focusHTML();
+  let dyBox = $('#dailyBox');
+  if (!dyBox) { dyBox = document.createElement('div'); dyBox.id = 'dailyBox'; box.parentNode.insertBefore(dyBox, box.nextSibling); }
+  dyBox.innerHTML = dailyHTML();
   $('#ovToggle').innerHTML = ($('#overview').classList.contains('open') ? '收起' : '展开') + ' <span class="arw">▾</span>';
 }
 

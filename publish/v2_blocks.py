@@ -97,6 +97,43 @@ def channels(ledger):
     return out
 
 
+def _agg_by(chs, matches):
+    """按 (日, 频道, ★) 聚合已结算场次 → ({日: {频道: {★: [n, hit]}}}, [日期...])。
+
+    channels_from_matches（窗口合计）与 daily_from_matches（逐日）共用这一处遍历，
+    保证「同一场算不算样本、命中怎么判」只有一套口径。
+    """
+    per = {}
+    days = []
+    for m in matches or []:
+        d = m.get("d")
+        if d:
+            days.append(d)
+        for ch in chs:
+            b = m.get(ch)
+            if not isinstance(b, dict) or b.get("hit") is None:
+                continue
+            st = int(b.get("star") or 0)
+            if st < 1 or st > 5:
+                continue
+            a = per.setdefault(d or "", {}).setdefault(ch, {}).setdefault(st, [0, 0])
+            a[0] += 1
+            a[1] += 1 if b.get("hit") else 0
+    return per, days
+
+
+def _sum_chan(node):
+    """{★: [n, hit]} → (n, hit, stars) 求和（★1~★5）。"""
+    stars, n, hit = {}, 0, 0
+    for st in range(1, 6):
+        a = (node or {}).get(st) or [0, 0]
+        sn, sh = a[0], a[1]
+        stars[str(st)] = {"n": sn, "hit": sh, "rate": _pct(sh, sn)}
+        n += sn
+        hit += sh
+    return n, hit, stars
+
+
 def channels_from_matches(matches):
     """频道命中率 = 看板展示窗口内 matches 的判定现算（与页面看到的逐场一致）。
 
@@ -105,31 +142,20 @@ def channels_from_matches(matches):
     样本过小。这里改成同源现算；settle 仍只有 evaluate/ledger.settle 一处（matches.hit 就是它的结果）。
     无任何已结算行 → 返回 None（调用方保留 ledger 版本）。
     """
-    agg = {ch: {st: [0, 0] for st in range(1, 6)} for ch in CH_ORDER}
-    days = []
-    for m in matches or []:
-        if m.get("d"):
-            days.append(m["d"])
-        for ch in CH_ORDER:
-            b = m.get(ch)
-            if not isinstance(b, dict) or b.get("hit") is None:
-                continue
-            st = int(b.get("star") or 0)
-            if st < 1 or st > 5:
-                continue
-            a = agg[ch][st]
-            a[0] += 1
-            a[1] += 1 if b.get("hit") else 0
-    if not any(v[0] for ch in CH_ORDER for v in agg[ch].values()):
+    per, days = _agg_by(CH_ORDER, matches)
+    tot = {}
+    for _d, chs in (per or {}).items():
+        for ch, node in chs.items():
+            dst = tot.setdefault(ch, {})
+            for st, a in node.items():
+                acc = dst.setdefault(st, [0, 0])
+                acc[0] += a[0]
+                acc[1] += a[1]
+    if not tot:
         return None
     out = {}
     for ch in CH_ORDER:
-        stars, n, hit = {}, 0, 0
-        for st in range(1, 6):
-            sn, sh = agg[ch][st]
-            stars[str(st)] = {"n": sn, "hit": sh, "rate": _pct(sh, sn)}
-            n += sn
-            hit += sh
+        n, hit, stars = _sum_chan(tot.get(ch))
         stars["0"] = {"n": None, "hit": None, "rate": None}
         out[ch] = {
             "label": LABELS[ch][0], "note": LABELS[ch][1],
@@ -141,6 +167,41 @@ def channels_from_matches(matches):
             "scope": "看板展示窗口内已结算场次现算（★1~★5）；★0 观望不计战绩",
         }
     return out
+
+
+def daily_from_matches(matches):
+    """逐日战绩（候补⑧）：每天 × 每频道 已结算场次 / 命中 / 命中率。
+
+    与 channels_from_matches 共用 _agg_by（口径单点）：同一天的 n 求和 === channels 的 n。
+    前端「近 30 天逐日战绩」只渲染不重算。无任何已结算行 → 返回 None。
+    """
+    per, days = _agg_by(CH_ORDER, matches)
+    if not per:
+        return None
+    cnt = {}
+    for m in matches or []:
+        d = m.get("d")
+        if d:
+            cnt[d] = cnt.get(d, 0) + 1
+    rows = []
+    for d in sorted(per, reverse=True):
+        if not d:
+            continue
+        chs = per[d]
+        node = {"d": d, "m": cnt.get(d, 0), "ch": {}}
+        for ch in CH_ORDER:
+            n, hit, _stars = _sum_chan(chs.get(ch))
+            node["ch"][ch] = {"n": n, "hit": hit, "rate": _pct(hit, n)}
+        rows.append(node)
+    if not rows:
+        return None
+    known = sorted(d for d in (days or []) if d)
+    return {
+        "rows": rows,
+        "since": known[0] if known else None,
+        "until": known[-1] if known else None,
+        "scope": "看板展示窗口内已结算场次现算（★1~★5，与 channels 同一遍历）；★0 观望不计战绩",
+    }
 
 
 # ── 2. factors：概率分差档命中率（由预测 + 赛果现算，走同一结算口径） ──────

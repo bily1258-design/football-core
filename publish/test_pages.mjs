@@ -82,6 +82,20 @@ export default {
     ok(js.includes("ST.data.days") && js.includes("_loadFull"), "v2.js 保留无清单时回退全量包");
     ok(js.includes("dayLoad"), "v2.js 暴露按日进度 dayLoad");
 
+    // ③d 逐日战绩块（候补⑧）：后端 daily 单点算，前端只渲染
+    ok(!!(doc.daily && Array.isArray(doc.daily.rows) && doc.daily.rows.length > 0), "v2.json 带 daily 逐日战绩块");
+    ok(JSON.stringify(boot.daily) === JSON.stringify(doc.daily), "首屏包 daily 与 v2.json 同（不必等全量）");
+    const dr = doc.daily.rows;
+    ok(dr.every((r, i) => i === 0 || dr[i - 1].d > r.d), "daily.rows 按日期降序");
+    ok(dr.every((r) => r.ch && ["hk", "tg", "bd", "hg", "jz"].every((c) => r.ch[c] && (!r.ch[c].n) === (r.ch[c].rate == null))),
+      "daily 每行五频道齐且无样本(n=0/空)即 rate 为空（不编数）");
+    ok(["hk", "tg", "bd", "hg", "jz"].every((c) => {
+      const a = dr.reduce((s, r) => s + (r.ch[c].n || 0), 0);
+      const b = (doc.channels[c] || {}).n;
+      return b == null || a === b;
+    }), "daily 各日 n 之和 = channels 块 n（同一口径）");
+    ok(js.includes("dailyHTML") && js.includes("dailyBox"), "v2.js 渲染逐日战绩块");
+
     // ④ 无本机绝对路径
     for (const f of FRONT.concat(["data/v2.json", "data/v2_boot.json", "data/v2_stamp.json", "data/v2_days.json", "data/v2_day/" + man.days[0].d + ".json"])) {
       const t = readFileSync(join(pages, f), "utf8");

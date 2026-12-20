@@ -289,6 +289,10 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
     _chs = v2_blocks.channels_from_matches(doc.get("matches"))
     if _chs:
         doc["channels"] = _chs
+    # 逐日战绩（候补⑧）：与 channels 同一遍历（v2_blocks._agg_by），一天一行、前端只渲染
+    _dy = v2_blocks.daily_from_matches(doc.get("matches"))
+    if _dy:
+        doc["daily"] = _dy
     # 前端 todayStr() 读 meta.today；与 today 块同源（口径只有一处）
     doc["meta"]["today"] = ((doc.get("today") or {}).get("date")) or anchor
     return doc

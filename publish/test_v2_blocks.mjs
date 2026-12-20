@@ -85,6 +85,26 @@ out["cm_null_and_zero_skipped"] = (cm["tg"]["n"] == 1 and cm["tg"]["hit"] == 0
 out["cm_window"] = h2["window"] == ["2026-12-01", "2026-12-03"]
 out["cm_none_when_empty"] = B.channels_from_matches([{"d": "2026-12-01"}]) is None
 
+# daily_from_matches：逐日战绩（候补⑧），与 channels_from_matches 共用 _agg_by → 口径单点
+dym = [
+    {"d": "2026-12-01", "hk": {"star": 3, "hit": True}, "tg": {"star": 1, "hit": False}},
+    {"d": "2026-12-02", "hk": {"star": 3, "hit": None}, "tg": {"star": 0, "hit": True}},
+    {"d": "2026-12-03", "hk": {"star": 5, "hit": False}},
+]
+dy = B.daily_from_matches(dym)
+dyr = {r["d"]: r for r in dy["rows"]}
+# 12-02 全是 hit=null / ★0 → 无已结算样本，整天不出行（不编 0 行）
+out["dy_rows"] = [r["d"] for r in dy["rows"]] == ["2026-12-03", "2026-12-01"]
+out["dy_vals"] = (dyr["2026-12-01"]["ch"]["hk"]["n"] == 1 and dyr["2026-12-01"]["ch"]["hk"]["hit"] == 1
+                  and dyr["2026-12-03"]["ch"]["hk"]["n"] == 1 and dyr["2026-12-03"]["ch"]["hk"]["hit"] == 0
+                  and dyr["2026-12-01"]["ch"]["tg"]["n"] == 1 and dyr["2026-12-01"]["ch"]["tg"]["hit"] == 0
+                  and dyr["2026-12-01"]["ch"]["hg"]["n"] == 0 and dyr["2026-12-01"]["ch"]["hg"]["rate"] is None)
+out["dy_m"] = dyr["2026-12-01"]["m"] == 1 and dyr["2026-12-03"]["m"] == 1
+out["dy_sum_eq_cm"] = (sum(r["ch"]["hk"]["n"] for r in dy["rows"]) == h2["n"]
+                       and sum(r["ch"]["tg"]["n"] for r in dy["rows"]) == cm["tg"]["n"])
+out["dy_none_when_empty"] = B.daily_from_matches([{"d": "2026-12-01"}]) is None
+out["dy_scope"] = isinstance(dy.get("scope"), str) and "★0" in dy["scope"]
+
 f = doc["factors"]
 # A 命中(gap 0.60→gt10)、B 未中(排序后 0.40-0.35=0.05 → 05_10 下边界)；C 未完场不计
 out["fac_gap"] = (f["gap_gt10"]["n"] == 1 and f["gap_gt10"]["hit"] == 1
@@ -153,6 +173,12 @@ export default {
       ["cm_null_and_zero_skipped", "channels_from_matches 跳过 hit=null 与 ★0"],
       ["cm_window", "channels_from_matches window 取 matches 日期区间"],
       ["cm_none_when_empty", "channels_from_matches 无已结算行返回 None（退回 ledger）"],
+      ["dy_rows", "daily_from_matches 按日期降序出逐日行"],
+      ["dy_vals", "daily_from_matches 逐日样本/命中与 channels 同口径"],
+      ["dy_m", "daily_from_matches 每日场次数 m"],
+      ["dy_sum_eq_cm", "daily 各日 n 之和 = channels_from_matches 的 n（口径单点）"],
+      ["dy_none_when_empty", "daily_from_matches 无已结算行返回 None"],
+      ["dy_scope", "daily 块写明口径（★0 观望不计）"],
       ["fac_gap", "factors 分差档用已完场样本现算（gap_gt10 1/2）"],
       ["fac_no_fake", "LGBM/深盘买上盘无样本 → rate/n 为 null"],
       ["fac_pair", "LGBM 同向/反向/深盘买上盘三块 n 与 rate 同空同有（不编数）"],
