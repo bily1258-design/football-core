@@ -97,6 +97,52 @@ def channels(ledger):
     return out
 
 
+def channels_from_matches(matches):
+    """频道命中率 = 看板展示窗口内 matches 的判定现算（与页面看到的逐场一致）。
+
+    为什么不用 ledger 累计：看板只展示 display.history_days（30 天），而 evaluate/ledger
+    是切链后的累计（3 天 / 22 场）→ 同一屏上 channels 与 factors/matches 口径打架、
+    样本过小。这里改成同源现算；settle 仍只有 evaluate/ledger.settle 一处（matches.hit 就是它的结果）。
+    无任何已结算行 → 返回 None（调用方保留 ledger 版本）。
+    """
+    agg = {ch: {st: [0, 0] for st in range(1, 6)} for ch in CH_ORDER}
+    days = []
+    for m in matches or []:
+        if m.get("d"):
+            days.append(m["d"])
+        for ch in CH_ORDER:
+            b = m.get(ch)
+            if not isinstance(b, dict) or b.get("hit") is None:
+                continue
+            st = int(b.get("star") or 0)
+            if st < 1 or st > 5:
+                continue
+            a = agg[ch][st]
+            a[0] += 1
+            a[1] += 1 if b.get("hit") else 0
+    if not any(v[0] for ch in CH_ORDER for v in agg[ch].values()):
+        return None
+    out = {}
+    for ch in CH_ORDER:
+        stars, n, hit = {}, 0, 0
+        for st in range(1, 6):
+            sn, sh = agg[ch][st]
+            stars[str(st)] = {"n": sn, "hit": sh, "rate": _pct(sh, sn)}
+            n += sn
+            hit += sh
+        stars["0"] = {"n": None, "hit": None, "rate": None}
+        out[ch] = {
+            "label": LABELS[ch][0], "note": LABELS[ch][1],
+            "n": n, "hit": hit, "rate": _pct(hit, n),
+            "stars": stars,
+            "cns_th": None,
+            "watch": {"n": None, "hit": None, "rate": None},
+            "window": [min(days), max(days)] if days else None,
+            "scope": "看板展示窗口内已结算场次现算（★1~★5）；★0 观望不计战绩",
+        }
+    return out
+
+
 # ── 2. factors：概率分差档命中率（由预测 + 赛果现算，走同一结算口径） ──────
 BUCKETS = (("gap_lt05", 0.0, 0.05), ("gap_05_10", 0.05, 0.10), ("gap_gt10", 0.10, 9.99))
 

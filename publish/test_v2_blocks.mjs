@@ -69,6 +69,22 @@ out["ch_star_rate"] = abs(hk["stars"]["5"]["rate"] - 75.0) < 0.01 or hk["stars"]
 out["ch_no_fake_cns"] = hk["cns_th"] is None and hk["watch"]["n"] is None
 out["ch_zero_star_null"] = hk["stars"]["0"]["n"] is None
 
+# channels_from_matches：与页面同源现算（hit=null / star<1 不入样本；n = 星级求和）
+cm = B.channels_from_matches([
+    {"d": "2026-12-01", "hk": {"star": 3, "hit": True}, "tg": {"star": 1, "hit": False}},
+    {"d": "2026-12-02", "hk": {"star": 3, "hit": None}, "tg": {"star": 0, "hit": True}},
+    {"d": "2026-12-03", "hk": {"star": 5, "hit": False}},
+])
+h2 = cm["hk"]
+out["cm_stars_ok"] = (h2["n"] == 2 and h2["hit"] == 1 and abs(h2["rate"] - 50.0) < 0.01
+                      and h2["stars"]["3"]["n"] == 1 and h2["stars"]["3"]["hit"] == 1
+                      and h2["stars"]["5"]["n"] == 1 and h2["stars"]["5"]["hit"] == 0
+                      and h2["stars"]["1"]["n"] == 0 and h2["stars"]["1"]["rate"] is None)
+out["cm_null_and_zero_skipped"] = (cm["tg"]["n"] == 1 and cm["tg"]["hit"] == 0
+                                   and cm["tg"]["stars"]["0"]["n"] is None)
+out["cm_window"] = h2["window"] == ["2026-12-01", "2026-12-03"]
+out["cm_none_when_empty"] = B.channels_from_matches([{"d": "2026-12-01"}]) is None
+
 f = doc["factors"]
 # A 命中(gap 0.60→gt10)、B 未中(排序后 0.40-0.35=0.05 → 05_10 下边界)；C 未完场不计
 out["fac_gap"] = (f["gap_gt10"]["n"] == 1 and f["gap_gt10"]["hit"] == 1
@@ -130,6 +146,10 @@ export default {
       ["ch_star_rate", "channels 分星级命中率正确"],
       ["ch_no_fake_cns", "新仓无 CNS 一致度 → cns_th/watch 为 null，不造假"],
       ["ch_zero_star_null", "★0 观望星级不给样本数"],
+      ["cm_stars_ok", "channels_from_matches 星级样本/命中率现算（hit=null 不计）"],
+      ["cm_null_and_zero_skipped", "channels_from_matches 跳过 hit=null 与 ★0"],
+      ["cm_window", "channels_from_matches window 取 matches 日期区间"],
+      ["cm_none_when_empty", "channels_from_matches 无已结算行返回 None（退回 ledger）"],
       ["fac_gap", "factors 分差档用已完场样本现算（gap_gt10 1/2）"],
       ["fac_no_fake", "LGBM/深盘买上盘无样本 → rate/n 为 null"],
       ["sr_from_config", "star_rule 阈值取自 config/rules.yaml"],

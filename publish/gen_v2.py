@@ -196,8 +196,15 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
     rows = [p for p in (pred_doc.get("predictions") or [])
             if not (p.get("date") or "") or (p.get("date") or "") >= floor]
     jfn, jparse, jvb = _judge()
-    # 赛果兜底：快照不可变、赛后才有赛果，判定/展示统一取 db facts.score（冲突 0 场）
+    # 赛果兜底（单点）：快照不可变、赛后才有赛果 → display.sc 为空时用 db facts.score 补；
+    # matches / factors / today 三处统计都读 pred_doc.display.sc，补在这里口径一致。
     dbs = _db_scores(floor)
+    for _p in (pred_doc.get("predictions") or []):
+        _disp = _p.get("display")
+        if isinstance(_disp, dict) and not (_disp.get("sc") or ""):
+            _sc = dbs.get(str(_p.get("fid") or ""), "")
+            if _sc:
+                _disp["sc"] = _sc
     out = []
     for r in rows:
         disp = r.get("display") or {}
@@ -278,6 +285,10 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
         sys.path.insert(0, str(ROOT))
     from publish import v2_blocks
     doc.update(v2_blocks.build(pred_doc, ledger, parlay_doc, rules))
+    # channels 改走展示窗口内 matches 现算（口径与页面/factors 一致）；无已结算行才退回 ledger 累计
+    _chs = v2_blocks.channels_from_matches(doc.get("matches"))
+    if _chs:
+        doc["channels"] = _chs
     # 前端 todayStr() 读 meta.today；与 today 块同源（口径只有一处）
     doc["meta"]["today"] = ((doc.get("today") or {}).get("date")) or anchor
     return doc
