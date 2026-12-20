@@ -1,6 +1,9 @@
 # ARCHITECTURE — football-core
 
 一条链：`ingest → compute → publish`，`evaluate` 旁路只读。
+
+evaluate 旁路调度（与生产链物理隔离）：`~/.hermes/scripts/fc_eval.sh`（Hermes cron `60ad050dc3bc` 每日 18:10，生产链 13:20/17:20 之后）= ledger 日档 → offline 规则判定 → shadow 影子双跑日档 → xg_proxy xG 代理对照，各约 0~4s，日志 `~/fc_eval.log`、静默不推送。`clv_close` 不在此列——已由 `fc_clv_watch.sh`（每 20 分钟 `7,27,47`）调度，单点不双跑。该脚本只读：不改生产配置、不出单、不改判定。
+
 本文件是**可照着改**的规范：字段、续跑语义、口径现值、下线清单、验收门槛。
 
 ---

@@ -236,6 +236,15 @@ export default {
          "xG totals.n == 各日 n 之和（口径单点）");
     }
 
+    // ④g evaluate 旁路调度单点（ARCHITECTURE 里必须写明脚本与四个每日归档模块）
+    {
+      const arch = R("ARCHITECTURE.md");
+      ok(arch.includes("fc_eval.sh"), "ARCHITECTURE 写明 evaluate 旁路调度脚本 fc_eval.sh");
+      ok(["ledger.ledger", "offline.offline", "shadow.shadow_eval", "xg_proxy.xg_check"].every((m) => arch.includes(m) || arch.includes(m.split(".")[1])),
+         "四个每日归档模块都在调度说明里（ledger/offline/shadow/xg_proxy）");
+      ok(/clv_close`? 不在此列/.test(arch), "clv_close 不由 fc_eval 双跑（单点在 fc_clv_watch.sh）");
+    }
+
     // ⑤ 影子只读源码不得 import 生产写端
     const srcAll = mods.map((m) => readFileSync(m, "utf8")).join("\n");
     ok(!/from\s+publish|import\s+publish/.test(srcAll), "evaluate 不 import publish（旁路隔离）");
