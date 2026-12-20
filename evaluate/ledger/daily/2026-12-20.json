@@ -2,105 +2,105 @@
  "by_channel_star": {
   "bd": {
    "star1": {
-    "hit": 0,
-    "hit_rate": 0.0,
-    "miss": 1,
-    "n": 1,
-    "pending": 2,
+    "hit": 2,
+    "hit_rate": 0.4,
+    "miss": 3,
+    "n": 5,
+    "pending": 1,
     "push": 0
    },
    "star2": {
-    "hit": 1,
-    "hit_rate": 0.1111,
-    "miss": 8,
-    "n": 9,
-    "pending": 6,
+    "hit": 5,
+    "hit_rate": 0.3125,
+    "miss": 11,
+    "n": 16,
+    "pending": 2,
     "push": 0
    },
    "star3": {
-    "hit": 7,
-    "hit_rate": 0.4667,
-    "miss": 8,
-    "n": 15,
-    "pending": 15,
+    "hit": 12,
+    "hit_rate": 0.4444,
+    "miss": 15,
+    "n": 27,
+    "pending": 1,
     "push": 0
    },
    "star4": {
-    "hit": 1,
+    "hit": 2,
     "hit_rate": 1.0,
     "miss": 0,
-    "n": 1,
-    "pending": 4,
+    "n": 2,
+    "pending": 1,
     "push": 0
    },
    "star5": {
-    "hit": 1,
-    "hit_rate": 0.5,
-    "miss": 1,
-    "n": 2,
+    "hit": 3,
+    "hit_rate": 0.6,
+    "miss": 2,
+    "n": 5,
     "pending": 1,
     "push": 0
    }
   },
   "hg": {
    "star1": {
-    "hit": 17,
-    "hit_rate": 0.6538,
-    "miss": 9,
-    "n": 26,
-    "pending": 24,
+    "hit": 30,
+    "hit_rate": 0.5882,
+    "miss": 21,
+    "n": 51,
+    "pending": 5,
     "push": 0
    }
   },
   "hk": {
    "star1": {
-    "hit": 2,
-    "hit_rate": 0.2,
-    "miss": 8,
-    "n": 10,
-    "pending": 5,
-    "push": 0
-   },
-   "star2": {
-    "hit": 5,
-    "hit_rate": 0.4545,
-    "miss": 6,
-    "n": 11,
-    "pending": 13,
-    "push": 0
-   },
-   "star3": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
+    "hit": 4,
+    "hit_rate": 0.25,
+    "miss": 12,
+    "n": 16,
     "pending": 1,
     "push": 0
    },
-   "star4": {
+   "star2": {
+    "hit": 10,
+    "hit_rate": 0.4762,
+    "miss": 11,
+    "n": 21,
+    "pending": 4,
+    "push": 0
+   },
+   "star3": {
     "hit": 2,
     "hit_rate": 0.6667,
     "miss": 1,
     "n": 3,
-    "pending": 5,
+    "pending": 0,
+    "push": 0
+   },
+   "star4": {
+    "hit": 8,
+    "hit_rate": 0.7273,
+    "miss": 3,
+    "n": 11,
+    "pending": 0,
     "push": 0
    },
    "star5": {
-    "hit": 1,
-    "hit_rate": 0.5,
-    "miss": 1,
-    "n": 2,
-    "pending": 3,
+    "hit": 5,
+    "hit_rate": 0.7143,
+    "miss": 2,
+    "n": 7,
+    "pending": 0,
     "push": 0
    }
   },
   "jz": {
    "star1": {
-    "hit": 3,
-    "hit_rate": 0.5,
-    "miss": 3,
-    "n": 6,
-    "pending": 5,
+    "hit": 6,
+    "hit_rate": 0.6,
+    "miss": 4,
+    "n": 10,
+    "pending": 2,
     "push": 0
    },
    "star2": {
@@ -112,11 +112,11 @@
     "push": 0
    },
    "star4": {
-    "hit": 1,
+    "hit": 2,
     "hit_rate": 1.0,
     "miss": 0,
-    "n": 1,
-    "pending": 2,
+    "n": 2,
+    "pending": 1,
     "push": 0
    },
    "star5": {
@@ -130,61 +130,61 @@
   },
   "tg": {
    "star1": {
-    "hit": 6,
-    "hit_rate": 0.6667,
-    "miss": 3,
-    "n": 9,
-    "pending": 14,
+    "hit": 17,
+    "hit_rate": 0.68,
+    "miss": 8,
+    "n": 25,
+    "pending": 2,
     "push": 0
    },
    "star2": {
-    "hit": 4,
-    "hit_rate": 0.4444,
-    "miss": 5,
-    "n": 9,
-    "pending": 9,
+    "hit": 12,
+    "hit_rate": 0.5455,
+    "miss": 10,
+    "n": 22,
+    "pending": 2,
     "push": 0
    },
    "star3": {
     "hit": 1,
-    "hit_rate": 0.3333,
-    "miss": 2,
-    "n": 3,
-    "pending": 3,
+    "hit_rate": 0.1667,
+    "miss": 5,
+    "n": 6,
+    "pending": 1,
     "push": 0
    },
    "star4": {
+    "hit": 8,
+    "hit_rate": 0.8889,
+    "miss": 1,
+    "n": 9,
+    "pending": 1,
+    "push": 0
+   },
+   "star5": {
     "hit": 4,
     "hit_rate": 0.8,
     "miss": 1,
     "n": 5,
-    "pending": 4,
-    "push": 0
-   },
-   "star5": {
-    "hit": 3,
-    "hit_rate": 0.75,
-    "miss": 1,
-    "n": 4,
-    "pending": 2,
+    "pending": 0,
     "push": 0
    }
   }
  },
  "date": "2026-12-20",
  "final": false,
- "pending": 119,
+ "pending": 26,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
  "rule_version": "3.42.0",
- "settled": 118,
+ "settled": 244,
  "watermark": {
-  "built_at": "2026-12-20 21:48:06",
+  "built_at": "2026-12-21 07:42:14",
   "dates": [
-   "2026-12-20",
-   "2026-12-21"
+   "2026-12-21",
+   "2026-12-22"
   ],
   "scope": "rebuilt_dates",
   "source": "net",
-  "total_matches": 78
+  "total_matches": 89
  }
 }

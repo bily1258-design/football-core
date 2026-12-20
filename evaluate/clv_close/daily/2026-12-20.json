@@ -1,29 +1,29 @@
 {
  "ah": {
-  "mean_clv": -0.0053,
-  "n": 2,
-  "share_positive": 0.5
+  "mean_clv": 0.0053,
+  "n": 1,
+  "share_positive": 1.0
  },
  "by_channel": {
   "hg": {
-   "mean_clv": -0.0053,
-   "n": 2,
-   "share_positive": 0.5
+   "mean_clv": 0.0053,
+   "n": 1,
+   "share_positive": 1.0
   },
   "hk": {
-   "mean_clv": 0.0025,
+   "mean_clv": 0.0028,
    "n": 252,
-   "share_positive": 0.5556
+   "share_positive": 0.5437
   }
  },
  "date": "2026-12-20",
- "final": false,
- "mean_clv": 0.0025,
+ "final": true,
+ "mean_clv": 0.0028,
  "n": 252,
- "n_snapshots": 297,
- "out_ts": "2026-12-20 21:47:01",
+ "n_snapshots": 305,
+ "out_ts": "2026-12-20 23:54:26",
  "rule": "CLV 只读，不进生产阈值；auto_apply=false；样本不足时报 insufficient_history",
- "share_positive": 0.5556,
+ "share_positive": 0.5437,
  "skipped": 1876,
  "status": "ok"
 }

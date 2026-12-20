@@ -1,14 +1,22 @@
 {
- "action": "none",
+ "action": "would_pause:bd",
  "auto_apply": false,
- "breaches": [],
- "date": "2026-12-20",
- "history_windows": 1,
+ "breaches": [
+  {
+   "channel": "bd",
+   "n": 210,
+   "rule": "ece",
+   "threshold": 0.06,
+   "value": 0.1039
+  }
+ ],
+ "date": "2026-12-21",
+ "history_windows": 2,
  "rule": "四条自动下线规则只报警不停频道（auto_apply 由人打开）；样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积；warn_only 频道（tg）只报 warn 不进 breaches/action，照发；auto_apply=true 时停频道由 compute.settings.channel_enabled 读 breaches 生效",
  "star_rates_window": {
-  "days": 30,
+  "days": 31,
   "since": "2026-11-21",
-  "until": "2026-12-21"
+  "until": "2026-12-22"
  },
  "status": "ok",
  "thresholds": {
@@ -25,10 +33,10 @@
   {
    "channel": "hk",
    "consec_neg": 0,
-   "n": 1,
+   "n": 2,
    "need_n": 3,
    "rule": "clv_neg_windows",
-   "value": 0.0025,
+   "value": 0.0029,
    "verdict": "insufficient_data"
   },
   {
@@ -65,42 +73,42 @@
   },
   {
    "channel": "hk",
-   "n": 1903,
+   "n": 1785,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0199,
+   "value": 0.0292,
    "verdict": "ok"
   },
   {
    "channel": "tg",
-   "n": 2064,
+   "n": 1935,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0441,
+   "value": 0.0414,
    "verdict": "ok"
   },
   {
    "channel": "hg",
-   "n": 148,
+   "n": 190,
    "need_n": 200,
    "rule": "ece",
-   "value": 0.073,
+   "value": 0.0729,
    "verdict": "insufficient_data"
   },
   {
    "channel": "bd",
-   "n": 164,
-   "need_n": 200,
+   "n": 210,
    "rule": "ece",
-   "value": 0.1013,
-   "verdict": "insufficient_data"
+   "threshold": 0.06,
+   "value": 0.1039,
+   "verdict": "breach"
   },
   {
    "channel": "jz",
-   "n": 41,
+   "n": 50,
    "need_n": 200,
    "rule": "ece",
-   "value": 0.1766,
+   "value": 0.182,
    "verdict": "insufficient_data"
   },
   {
@@ -115,36 +123,36 @@
    "n": 1,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 30,
+    "days": 31,
     "since": "2026-11-21",
-    "until": "2026-12-21"
+    "until": "2026-12-22"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 195,
-     "n": 519,
-     "rate": 0.3757
+     "hit": 198,
+     "n": 530,
+     "rate": 0.3736
     },
     "2": {
-     "hit": 344,
-     "n": 697,
-     "rate": 0.4935
+     "hit": 352,
+     "n": 715,
+     "rate": 0.4923
     },
     "3": {
-     "hit": 103,
-     "n": 181,
-     "rate": 0.5691
+     "hit": 105,
+     "n": 184,
+     "rate": 0.5707
     },
     "4": {
-     "hit": 181,
-     "n": 301,
-     "rate": 0.6013
+     "hit": 190,
+     "n": 313,
+     "rate": 0.607
     },
     "5": {
-     "hit": 163,
-     "n": 205,
-     "rate": 0.7951
+     "hit": 170,
+     "n": 213,
+     "rate": 0.7981
     }
    },
    "threshold": 0,
@@ -160,10 +168,10 @@
    "flips_nonsignificant": [
     {
      "higher": 2,
-     "higher_rate": 0.5892,
+     "higher_rate": 0.5925,
      "lower": 1,
-     "lower_rate": 0.6062,
-     "z": -0.62
+     "lower_rate": 0.6055,
+     "z": -0.48
     }
    ],
    "min_n": 300,
@@ -171,36 +179,36 @@
    "n": 1,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 30,
+    "days": 31,
     "since": "2026-11-21",
-    "until": "2026-12-21"
+    "until": "2026-12-22"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 642,
-     "n": 1059,
-     "rate": 0.6062
+     "hit": 657,
+     "n": 1085,
+     "rate": 0.6055
     },
     "2": {
-     "hit": 274,
-     "n": 465,
-     "rate": 0.5892
+     "hit": 285,
+     "n": 481,
+     "rate": 0.5925
     },
     "3": {
-     "hit": 95,
-     "n": 146,
-     "rate": 0.6507
+     "hit": 97,
+     "n": 151,
+     "rate": 0.6424
     },
     "4": {
-     "hit": 139,
-     "n": 242,
-     "rate": 0.5744
+     "hit": 144,
+     "n": 248,
+     "rate": 0.5806
     },
     "5": {
-     "hit": 93,
-     "n": 152,
-     "rate": 0.6118
+     "hit": 97,
+     "n": 157,
+     "rate": 0.6178
     }
    },
    "threshold": 0,
@@ -218,16 +226,16 @@
    "need_n": 1,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 30,
+    "days": 31,
     "since": "2026-11-21",
-    "until": "2026-12-21"
+    "until": "2026-12-22"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 88,
-     "n": 148,
-     "rate": 0.5946
+     "hit": 113,
+     "n": 190,
+     "rate": 0.5947
     }
    },
    "value": 0,
@@ -244,36 +252,36 @@
    "need_n": 1,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 30,
+    "days": 31,
     "since": "2026-11-21",
-    "until": "2026-12-21"
+    "until": "2026-12-22"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 2,
-     "n": 7,
-     "rate": 0.2857
-    },
-    "2": {
-     "hit": 14,
-     "n": 42,
-     "rate": 0.3333
-    },
-    "3": {
-     "hit": 39,
-     "n": 97,
-     "rate": 0.4021
-    },
-    "4": {
-     "hit": 3,
-     "n": 6,
-     "rate": 0.5
-    },
-    "5": {
      "hit": 4,
      "n": 12,
      "rate": 0.3333
+    },
+    "2": {
+     "hit": 20,
+     "n": 55,
+     "rate": 0.3636
+    },
+    "3": {
+     "hit": 47,
+     "n": 118,
+     "rate": 0.3983
+    },
+    "4": {
+     "hit": 4,
+     "n": 7,
+     "rate": 0.5714
+    },
+    "5": {
+     "hit": 7,
+     "n": 18,
+     "rate": 0.3889
     }
    },
    "value": 0,
@@ -290,21 +298,21 @@
    "need_n": 1,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 30,
+    "days": 31,
     "since": "2026-11-21",
-    "until": "2026-12-21"
+    "until": "2026-12-22"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 11,
-     "n": 29,
-     "rate": 0.3793
+     "hit": 15,
+     "n": 34,
+     "rate": 0.4412
     },
     "2": {
      "hit": 1,
-     "n": 3,
-     "rate": 0.3333
+     "n": 4,
+     "rate": 0.25
     },
     "3": {
      "hit": 1,
@@ -312,14 +320,14 @@
      "rate": 0.3333
     },
     "4": {
-     "hit": 2,
-     "n": 3,
-     "rate": 0.6667
+     "hit": 3,
+     "n": 4,
+     "rate": 0.75
     },
     "5": {
-     "hit": 1,
-     "n": 3,
-     "rate": 0.3333
+     "hit": 2,
+     "n": 5,
+     "rate": 0.4
     }
    },
    "value": 0,
@@ -327,7 +335,7 @@
   },
   {
    "channel": "hk",
-   "n": 1,
+   "n": 2,
    "need_n": 3,
    "rule": "thr_dispersion",
    "value": 0.0,
@@ -335,7 +343,7 @@
   },
   {
    "channel": "tg",
-   "n": 1,
+   "n": 2,
    "need_n": 3,
    "rule": "thr_dispersion",
    "value": 0.0,
@@ -370,7 +378,7 @@
  "warmup_note": "窗口不足 3 档：① CLV 连续负、④ 阈值离散度仍无法判定，此时的 ok/insufficient_data 不代表规则通过",
  "warnings": [],
  "window": [
-  "2026-11-21",
-  "2026-12-21"
+  "2026-11-22",
+  "2026-12-22"
  ]
 }

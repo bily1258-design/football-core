@@ -148,9 +148,11 @@ def main() -> int:
                 **b, "hit_rate": round(b["hit"] / denom, 4) if denom else None}
         settled = sum(v["n"] for stars in dws.values() for v in stars.values())
         pend = sum(v["pending"] for stars in dws.values() for v in stars.values())
-        # 只有「该日已无待赛(pending==0)且有结算」才落终档；终档才不可变，
-        # 否则当天/未开赛日次日会永远停在半截状态（那才是真漂移）。
-        final = bool(settled > 0 and d < a.today)  if a.today else bool(settled > 0 and pend == 0)
+        # 只有「该日已无待赛(pending==0)且有结算」才落终档；终档才不可变。
+        # 不能按 date<today 提前冻结：赛后补录的比分要几天才回来（12-20 当晚
+        # pending=75、次日补到 244 场），一冻结就必然变成 daily_drift，
+        # 而且日档合计永远追不上 ledger.settled（差额 = 漏掉的补录场次）。
+        final = bool(settled > 0 and pend == 0)
         doc = {"date": d,
                "rule_version": (pred.get("versions") or {}).get("rule_version")
                                or (out.get("versions") or {}).get("rule_version"),
@@ -179,9 +181,9 @@ def main() -> int:
                         "final": final})
     out["daily"] = idx
     out["daily_drift"] = drift
-    out["daily_note"] = ("按日归档 evaluate/ledger/daily/<date>.json：过去日(date<today)落 final 终档后不可变；"
-                         "当日/未来日可覆盖直到收盘；终档与新算不一致只进 daily_drift，"
-                         "已有档与新算不一致只进 daily_drift 不覆盖；--rebuild-daily 才强制重写")
+    out["daily_note"] = ("按日归档 evaluate/ledger/daily/<date>.json：一天一档；"
+                         "只有 pending==0 且 settled>0 的日才落 final 终档、终档不可变（补录未回齐前可重写）；"
+                         "终档与新算不一致只进 daily_drift 不覆盖；--rebuild-daily 才强制重写")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
