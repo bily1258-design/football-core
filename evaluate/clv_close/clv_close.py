@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SNAP_DIR = ROOT / "evaluate" / "clv_snapshot" / "snapshots"
 PRED = ROOT / "dist" / "predictions.json"
 OUT = ROOT / "evaluate" / "clv_close" / "clv_close.json"
+DAILY = ROOT / "evaluate" / "clv_close" / "daily"
 
 PICK2IDX = {"home": 0, "draw": 1, "away": 2}
 
@@ -121,7 +122,13 @@ def clv_ah(rows, snaps):
             "detail": detail}
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rebuild-daily", action="store_true",
+                    help="强制重写 evaluate/clv_close/daily/<date>.json（默认按日归档只写一次、不可变）")
+    ap.add_argument("--today", default=None, help="交易日锚(默认今天)，只用于判 final")
+    a = ap.parse_args(argv)
     snaps = load_snaps()
     body = {"n_snapshots": len(snaps),
             "snapshots": [s["file"] for s in snaps],
@@ -132,7 +139,7 @@ def main() -> int:
         body.update({"status": "insufficient_history", "n": 0, "mean_clv": None,
                      "share_positive": None,
                      "note": "需要至少两份赔率快照（出单时 + 收盘前）才能算 CLV"})
-        return _write(body)
+        return _write(body, a)
 
     pred = json.loads(PRED.read_text(encoding="utf-8")) if PRED.exists() else {}
     rows = pred.get("predictions", [])
@@ -221,7 +228,7 @@ def main() -> int:
         bch["hg"] = _agg_ah(ah)
     body["by_channel"] = bch
     body["by_channel_rule"] = "按频道拆 CLV（三向 hk/tg + 两向 hg），供 evaluate/offline 连续窗口判定"
-    return _write(body)
+    return _write(body, a)
 
 
 def _agg_ah(ah: dict) -> dict:
@@ -232,7 +239,53 @@ def _agg_ah(ah: dict) -> dict:
             "share_positive": ah.get("share_positive") if n else None}
 
 
-def _write(body: dict) -> int:
+def _archive(body: dict, a=None) -> None:
+    """按日归档（候补⑤）：evaluate/clv_close/daily/<date>.json 一天一档、只写一次、不可变。
+    date 取出单日 out_ts[:10]；final = date < today（收盘后不再变）。
+    已有 final 档与新算不一致只记 daily_drift，绝不覆盖（--rebuild-daily 才重写）。"""
+    import datetime as _dt
+    today = (getattr(a, "today", None) if a else None) or _dt.date.today().isoformat()
+    d = (body.get("out_ts") or "")[:10] or today
+    ah = body.get("ah") or {}
+    doc = {"date": d,
+           "out_ts": body.get("out_ts"),
+           "status": body.get("status"),
+           "n": body.get("n"),
+           "mean_clv": body.get("mean_clv"),
+           "share_positive": body.get("share_positive"),
+           "skipped": body.get("skipped"),
+           "n_snapshots": body.get("n_snapshots"),
+           "by_channel": body.get("by_channel") or {},
+           "ah": {"n": ah.get("n"), "mean_clv": ah.get("mean_clv"),
+                  "share_positive": ah.get("share_positive")},
+           "final": bool(d < today),
+           "rule": body.get("rule")}
+    DAILY.mkdir(parents=True, exist_ok=True)
+    f = DAILY / f"{d}.json"
+    key = ("n", "mean_clv", "share_positive", "by_channel", "ah")
+    old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+    if old and old.get("final") and not (getattr(a, "rebuild_daily", False) if a else False):
+        same = all(old.get(k) == doc[k] for k in key)
+        idx = {"date": d, "file": f.name, "n": old.get("n"), "recomputed": doc["n"],
+               "recheck": "same" if same else "drift", "final": True}
+        drift = [] if same else [{"date": d, "archived_n": old.get("n"),
+                                  "recomputed_n": doc["n"],
+                                  "archived_mean_clv": old.get("mean_clv"),
+                                  "recomputed_mean_clv": doc["mean_clv"]}]
+    else:
+        f.write_text(json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
+        idx = {"date": d, "file": f.name, "n": doc["n"], "recomputed": doc["n"],
+               "recheck": "updated" if old else "written", "final": doc["final"]}
+        drift = []
+    body["daily"] = idx
+    body["daily_drift"] = drift
+    body["daily_note"] = ("按日归档 evaluate/clv_close/daily/<date>.json：一天一档、只写一次；"
+                          "date<today 落 final 终档不可变，与新算不一致只进 daily_drift 不覆盖，"
+                          "--rebuild-daily 才强制重写")
+
+
+def _write(body: dict, a=None) -> int:
+    _archive(body, a)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(body, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
     print(json.dumps({k: body.get(k) for k in ("status", "n", "mean_clv", "share_positive")},

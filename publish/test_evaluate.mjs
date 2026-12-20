@@ -74,6 +74,20 @@ export default {
     ok(Array.isArray(cc.snapshots) && cc.snapshots.length === cc.n_snapshots, "snapshots 与 n_snapshots 一致");
     // 两向（让球盘）CLV：hg 频道专用；n 为 0 时 mean_clv/share_positive 必须为 null（不编数）
     ok(!!cc.ah && typeof cc.ah.n === "number", "clv_close 给两向(让球盘)分块 ah");
+    // 候补⑤：CLV 按日归档（一天一档 · 只写一次 · 终档不可变）
+    ok(!!cc.daily && cc.daily.file && /^\d{4}-\d{2}-\d{2}\.json$/.test(cc.daily.file),
+       "clv_close 落按日归档 daily.file (" + (cc.daily && cc.daily.file) + ")");
+    ok(["written", "updated", "same", "drift"].includes(cc.daily.recheck),
+       "clv_close daily.recheck 合法 (" + cc.daily.recheck + ")");
+    ok(Array.isArray(cc.daily_drift), "clv_close 带 daily_drift（不一致只记不覆盖）");
+    const clvDay = J("evaluate/clv_close/daily/" + cc.daily.file);
+    ok(clvDay.date === cc.daily.file.slice(0, 10) && typeof clvDay.final === "boolean",
+       "clv 日档自带 date 与 final 旗标");
+    ok(clvDay.n === cc.daily.n && clvDay.by_channel && clvDay.ah
+       && clvDay.ah.n === cc.ah.n,
+       "clv 日档内容 == 当次 clv_close（n/by_channel/ah 一致）");
+    ok(typeof cc.daily_note === "string" && /--rebuild-daily/.test(cc.daily_note),
+       "clv 日档写明 --rebuild-daily 才强制重写");
     if (cc.ah.n === 0) {
       ok(cc.ah.mean_clv === null && cc.ah.share_positive === null, "两向 CLV 零样本时不编均值");
     } else {

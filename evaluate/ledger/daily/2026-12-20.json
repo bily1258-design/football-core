@@ -14,7 +14,7 @@
     "hit_rate": 0.1111,
     "miss": 8,
     "n": 9,
-    "pending": 9,
+    "pending": 8,
     "push": 0
    },
    "star3": {
@@ -22,7 +22,7 @@
     "hit_rate": 0.4167,
     "miss": 7,
     "n": 12,
-    "pending": 19,
+    "pending": 20,
     "push": 0
    },
    "star4": {
@@ -30,7 +30,7 @@
     "hit_rate": 1.0,
     "miss": 0,
     "n": 1,
-    "pending": 1,
+    "pending": 2,
     "push": 0
    },
    "star5": {
@@ -38,7 +38,7 @@
     "hit_rate": 0.5,
     "miss": 1,
     "n": 2,
-    "pending": 2,
+    "pending": 1,
     "push": 0
    }
   },
@@ -178,7 +178,7 @@
  "rule_version": "3.42.0",
  "settled": 102,
  "watermark": {
-  "built_at": "2026-12-20 16:57:56",
+  "built_at": "2026-12-20 17:16:16",
   "dates": [
    "2026-12-20",
    "2026-12-21"
