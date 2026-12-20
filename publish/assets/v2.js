@@ -344,6 +344,12 @@ function renderDates() {
     html += `<button class="date-quick" data-d="${esc(dateOf(ST.date))}" aria-pressed="true"><b>${esc(dLabel(dateOf(ST.date)))}</b><small>${esc(dateOf(ST.date).slice(5).replace('-', '.'))}</small></button>`;
   }
   html += `<button class="cal-btn" id="calBtn" aria-label="打开日历选日期"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>日历</button>`;
+  // 「全部日期」补齐期间给进度：ST.dayLoad 由 _loadAll 维护（loaded==total 时自动消失）
+  const dl = ST.dayLoad;
+  if (dl && dl.total > 1 && dl.loaded < dl.total) {
+    const pc = Math.round((dl.loaded / dl.total) * 100);
+    html += `<span class="day-prog" aria-live="polite"><b class="trk"><i style="width:${pc}%"></i></b>载入 ${dl.loaded}/${dl.total} 天${dl.fail ? ` · 失败 ${dl.fail}` : ''}</span>`;
+  }
   box.innerHTML = html;
 }
 

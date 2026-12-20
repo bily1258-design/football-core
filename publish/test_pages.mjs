@@ -83,10 +83,12 @@ export default {
     ok(js.includes("dayLoad"), "v2.js 暴露按日进度 dayLoad");
     ok(js.includes("const mn = mf ? (mf.n || 0) : 0") && js.includes("else if (mn) o = { n: Math.max(mn"),
       "未结算日（daily 无行）的日历格子用日清单 days[].n 兜底，不画成「无场次」");
+    ok(js.includes("day-prog") && js.includes("载入 ${dl.loaded}/${dl.total} 天"), "「全部日期」补齐期间在日期条印进度（载入 N/M 天），补齐完自动消失");
     ok(js.includes("_cp.classList.contains('show')) renderCal()"), "日历弹层开着时 render() 带重画：懒加载后虚线格即时变实算");
     ok(js.includes("st.w === 'lz' ? ' lz'") && js.includes("st.w === 'uns' ? ' uns'") && js.includes("· 未出结果"),
       "日历格区分三态：实算 / 预览(虚线) / 有场次未出结果(空心点)");
     const css = readFileSync(join(pages, "v2.css"), "utf8");
+    ok(css.includes(".day-prog .trk i"), "进度条样式单点在 v2.css（.day-prog/.trk）");
     ok(css.includes(".cal-cell.lz{") && css.includes(".cal-cell.uns .den i.on{"), "日历三态样式落地");
     // ③c-2 候补⑨：首屏不再后台拉全部日块（真按需）—— 只有切日/全部日期才拉
     ok(!js.includes("_loadDays"), "v2.js 首屏不再自动补齐全部日块");
