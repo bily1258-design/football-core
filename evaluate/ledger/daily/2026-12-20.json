@@ -30,7 +30,7 @@
     "hit_rate": 1.0,
     "miss": 0,
     "n": 1,
-    "pending": 1,
+    "pending": 2,
     "push": 0
    },
    "star5": {
@@ -38,7 +38,7 @@
     "hit_rate": 0.5,
     "miss": 1,
     "n": 2,
-    "pending": 2,
+    "pending": 1,
     "push": 0
    }
   },
@@ -58,7 +58,7 @@
     "hit_rate": 0.125,
     "miss": 7,
     "n": 8,
-    "pending": 10,
+    "pending": 8,
     "push": 0
    },
    "star2": {
@@ -66,7 +66,7 @@
     "hit_rate": 0.4545,
     "miss": 6,
     "n": 11,
-    "pending": 11,
+    "pending": 13,
     "push": 0
    },
    "star3": {
@@ -100,7 +100,7 @@
     "hit_rate": 0.25,
     "miss": 3,
     "n": 4,
-    "pending": 6,
+    "pending": 7,
     "push": 0
    },
    "star2": {
@@ -108,7 +108,7 @@
     "hit_rate": 1.0,
     "miss": 0,
     "n": 1,
-    "pending": 1,
+    "pending": 0,
     "push": 0
    },
    "star4": {
@@ -134,7 +134,7 @@
     "hit_rate": 0.625,
     "miss": 3,
     "n": 8,
-    "pending": 14,
+    "pending": 13,
     "push": 0
    },
    "star2": {
@@ -150,7 +150,7 @@
     "hit_rate": 0.5,
     "miss": 1,
     "n": 2,
-    "pending": 3,
+    "pending": 4,
     "push": 0
    },
    "star4": {
@@ -178,7 +178,7 @@
  "rule_version": "3.42.0",
  "settled": 105,
  "watermark": {
-  "built_at": "2026-12-20 18:23:17",
+  "built_at": "2026-12-20 19:18:59",
   "dates": [
    "2026-12-20",
    "2026-12-21"
