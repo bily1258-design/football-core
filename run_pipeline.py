@@ -189,7 +189,10 @@ def stage_evaluate(m, since, until):
     """evaluate 旁路：只读、永不阻塞主链，失败只进 anomalies[]。"""
     import subprocess
 
-    mods = [("ledger", ["evaluate/ledger/ledger.py", "--since", since or "2026-07-12",
+    # ledger 走展示窗口（30 天）：按日归档 evaluate/ledger/daily/<date>.json 需要整窗逐日落档，
+    # 只给 2 天(当日/次日)只能归档 2 天，历史日永远补不进归档。
+    mods = [("ledger", ["evaluate/ledger/ledger.py",
+                        "--since", pred_window_since(since or "2026-07-12"),
                         "--until", until or "2026-12-17"]),
             ("clv_snapshot", ["evaluate/clv_snapshot/clv_snapshot.py",
                               "--since", since or "2026-07-12", "--until", until or "2026-12-17"]),

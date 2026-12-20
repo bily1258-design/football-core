@@ -90,6 +90,19 @@ export default {
     ok(!!led.watermark && !!led.watermark.total_matches, "ledger 带水位戳（manifest 兜底）");
     ok(!!led.run_id, "ledger 带 run_id");
 
+    // ④c ledger 按日归档：一天一档、过去日终档不可变、日档合计 == 台账合计、重算无漂移
+    const daily = led.daily || [];
+    ok(daily.length >= 20, "ledger 按日归档覆盖窗口多天（" + daily.length + " 天）");
+    const daySum = daily.reduce((s, d) => s + (d.settled || 0), 0);
+    ok(daySum === led.settled, "日档 settled 合计 == ledger.settled（" + daySum + " == " + led.settled + "）");
+    ok(daily.every((d) => existsSync(join(ROOT, "evaluate/ledger/daily/" + d.file))), "日档文件逐个存在");
+    ok(Array.isArray(led.daily_drift) && led.daily_drift.length === 0, "日档无漂移（按日重算 == 归档）");
+    ok(daily.filter((d) => d.final).every((d) => d.settled === d.recomputed && d.recheck !== "drift"),
+       "过去日终档不可变（final 且重算一致）");
+    const dayDoc = J("evaluate/ledger/daily/" + daily[daily.length - 1].file);
+    ok(!!dayDoc.date && typeof dayDoc.final === "boolean" && !!dayDoc.rule && !!dayDoc.rule_version
+       && !!dayDoc.by_channel_star, "日档带 date/final/rule/rule_version/by_channel_star");
+
     // ④b 自动下线规则执行体：四条判定真实落盘，且只报警不停频道
     const off = J("evaluate/offline/offline.json");
     ok(off.auto_apply === false, "offline 执行体不自动停频道（auto_apply=false）");

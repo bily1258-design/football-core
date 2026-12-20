@@ -1,0 +1,104 @@
+{
+ "by_channel_star": {
+  "hk": {
+   "star1": {
+    "hit": 8,
+    "hit_rate": 0.2963,
+    "miss": 19,
+    "n": 27,
+    "pending": 1,
+    "push": 0
+   },
+   "star2": {
+    "hit": 12,
+    "hit_rate": 0.3243,
+    "miss": 25,
+    "n": 37,
+    "pending": 0,
+    "push": 0
+   },
+   "star3": {
+    "hit": 9,
+    "hit_rate": 0.45,
+    "miss": 11,
+    "n": 20,
+    "pending": 0,
+    "push": 0
+   },
+   "star4": {
+    "hit": 11,
+    "hit_rate": 0.6111,
+    "miss": 7,
+    "n": 18,
+    "pending": 0,
+    "push": 0
+   },
+   "star5": {
+    "hit": 7,
+    "hit_rate": 0.7,
+    "miss": 3,
+    "n": 10,
+    "pending": 0,
+    "push": 0
+   }
+  },
+  "tg": {
+   "star1": {
+    "hit": 35,
+    "hit_rate": 0.5833,
+    "miss": 25,
+    "n": 60,
+    "pending": 0,
+    "push": 0
+   },
+   "star2": {
+    "hit": 5,
+    "hit_rate": 0.3125,
+    "miss": 11,
+    "n": 16,
+    "pending": 1,
+    "push": 0
+   },
+   "star3": {
+    "hit": 8,
+    "hit_rate": 0.5714,
+    "miss": 6,
+    "n": 14,
+    "pending": 0,
+    "push": 0
+   },
+   "star4": {
+    "hit": 12,
+    "hit_rate": 0.6667,
+    "miss": 6,
+    "n": 18,
+    "pending": 0,
+    "push": 0
+   },
+   "star5": {
+    "hit": 5,
+    "hit_rate": 0.4545,
+    "miss": 6,
+    "n": 11,
+    "pending": 0,
+    "push": 0
+   }
+  }
+ },
+ "date": "2026-12-13",
+ "final": true,
+ "pending": 2,
+ "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
+ "rule_version": "3.42.0",
+ "settled": 231,
+ "watermark": {
+  "built_at": "2026-12-20 15:46:44",
+  "dates": [
+   "2026-12-20",
+   "2026-12-21"
+  ],
+  "scope": "rebuilt_dates",
+  "source": "net",
+  "total_matches": 78
+ }
+}
