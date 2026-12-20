@@ -163,9 +163,20 @@ function listFor() {
   }
   return sorted(list);
 }
+/* 后端 daily 块（逐日战绩，口径 = channels 同一遍历）：未加载的日子只用它做预览，前端不算数 */
+function dailyRow(iso) {
+  const rows = ((ST.data.daily || {}).rows) || [];
+  for (const r of rows) if (r && r.d === iso) return r;
+  return null;
+}
 function dayCount(iso) {
   const ch = ST.ch === 'par' ? ST.par.chan : ST.ch;
-  return rowsFor(ch).filter(r => r.d === iso).length;
+  const k = rowsFor(ch).filter(r => r.d === iso).length;
+  if (k) return k;
+  const dr = dailyRow(iso);                       // 未加载：后端 daily / 清单给「那天有没有场次」
+  if (dr) return dr.m || 0;
+  const mf = ((ST.data && ST.data.days) || []).find(x => x && x.d === iso);
+  return mf ? (mf.n || 0) : 0;
 }
 const dayStatCache = {};
 function dayStat(iso) {
@@ -173,9 +184,18 @@ function dayStat(iso) {
   const ch = ST.ch === 'par' ? ST.par.chan : ST.ch;
   if (dayStatCache[ch + iso]) return dayStatCache[ch + iso];
   const rows = rowsFor(ch).filter(r => r.d === iso);
-  let hit = 0, miss = 0;
-  rows.forEach(r => { const b = chOf(r, ch); if (!b || b.hit == null) return; if (badgeOf(b) === 'hit') hit++; else miss++; });
-  const o = { n: rows.length, hit, miss, jd: hit + miss };
+  let o;
+  if (!rows.length) {
+    /* 懒加载（候补⑨）：这天明细还没拉，先用后端 daily 块预览（pre=1），点进去才拉该日块现算 */
+    const dr = dailyRow(iso);
+    const cc = (dr && ch !== 'ov' && dr.ch) ? (dr.ch[ch] || null) : null;
+    if (dr && cc && cc.n) o = { n: dr.m || cc.n, hit: cc.hit || 0, miss: cc.n - (cc.hit || 0), jd: cc.n, pre: 1 };
+    else o = { n: dr ? (dr.m || 0) : 0, hit: 0, miss: 0, jd: 0, pre: 1 };
+  } else {
+    let hit = 0, miss = 0;
+    rows.forEach(r => { const b = chOf(r, ch); if (!b || b.hit == null) return; if (badgeOf(b) === 'hit') hit++; else miss++; });
+    o = { n: rows.length, hit, miss, jd: hit + miss };
+  }
   dayStatCache[ch + iso] = o;
   return o;
 }
@@ -349,24 +369,22 @@ function ydayLine() {
 }
 function ovChartHTML() {
   const ch = ST.ch;
-  if (ST.partial) {   // 首屏小包只有近 2 日历史, 14 天曲线要等全量包, 先别画出半截
-    return ST.slow
-      ? '<div class="ov-chart-head"><b>近 14 天命中率</b><small>历史日块还没到位（网络慢或部分日失败）· 下拉刷新可重试；下方当日判定不受影响</small></div>'
-      : '<div class="ov-chart-head"><b>近 14 天命中率</b><small>历史明细载入中…'
-        + ((ST.dayLoad && ST.dayLoad.total) ? ('（已载入 ' + ST.dayLoad.loaded + '/' + ST.dayLoad.total + ' 日）') : '')
-        + '</small></div>';
-  }
-  if (ST.fullFail) {
-    return '<div class="ov-chart-head"><b>近 14 天命中率</b><small>全量数据拉取失败 · 近 14 天明细不可用（下拉刷新重试）</small></div>';
-  }
   if (ch === 'ov' || ch === 'par' || ch === 'tg') {
     return '<div class="ov-chart-head"><b>近 14 天</b><small>该频道无方向判定，命中率曲线只在北单 / 胜负过关 / 竞足 下有</small></div>';
   }
+  const dyRows = ((ST.data.daily || {}).rows) || [];
+  if (!dyRows.length) {
+    return '<div class="ov-chart-head"><b>近 14 天命中率</b><small>后端 daily 逐日战绩块未到位 · 下拉刷新重试</small></div>';
+  }
+  /* 数据源 = 后端 daily 块（候补⑨）：首屏就能画，不必等历史日块；前端不重算 */
+  const dyBy = {};
+  dyRows.forEach(r => { if (r && r.d) dyBy[r.d] = r; });
   const t = todayStr(), days = [];
   for (let i = 13; i >= 0; i--) days.push(shiftDate(t, -i));
   const pts = days.map(iso => {
-    const s = dayStat(iso);
-    return { iso, n: s.n, jd: s.jd, hit: s.hit, rate: s.jd ? Math.round(s.hit / s.jd * 100) : null };
+    const c = (((dyBy[iso] || {}).ch) || {})[ch] || null;
+    const n = (c && c.n) || 0, hit = (c && c.hit) || 0;
+    return { iso, n, jd: n, hit, rate: (c && c.rate != null) ? Math.round(c.rate) : null };
   });
   const W = 560, H = 140, pad = 24, iw = W - pad * 2, ih = H - pad * 2;
   const maxN = Math.max(1, Math.max.apply(null, pts.map(p => p.jd || p.n || 0)));
@@ -852,7 +870,15 @@ function renderOverviewTable() {
   let rows = (ST.data.matches || []).filter(r => isAll() || r.d === want);
   rows = sorted(rows);
   $('#countPill').textContent = `${rows.length} 场`;
-  if (!rows.length) { grid.innerHTML = `<div class="empty"><div class="glyph">◷</div><b>这天没有场次</b><p>切个日期看看，或用日历选一天。</p></div>`; return; }
+  if (!rows.length) {
+    /* 懒加载（候补⑨）：那天明细正在拉 → 不报「没有场次」，给一句载入提示 */
+    if (ST.dayPending && ST.dayPending === want) {
+      grid.innerHTML = `<div class="empty" role="status" aria-live="polite"><div class="glyph">⏳</div><b>该日明细载入中…</b><p>只拉这一天的小块（约 54KB），马上就好。</p></div>`;
+      return;
+    }
+    grid.innerHTML = `<div class="empty"><div class="glyph">◷</div><b>这天没有场次</b><p>切个日期看看，或用日历选一天。</p></div>`;
+    return;
+  }
   const shown = Math.min(rows.length, ST.pageSize || PAGE);
   const body = rows.slice(0, shown).map(r => {
     const bd = chOf(r, 'bd'), hg = chOf(r, 'hg'), jz = chOf(r, 'jz'), hk = chOf(r, 'hk');
@@ -1078,9 +1104,15 @@ function bind() {
       ST.date = v === todayStr() ? 'today' : v;
       ST.pageSize = PAGE;
       closeCal();
-      if (ST.ch === 'par') { parFollowDate(); return; }
-      render();
-      history.replaceState(null, '', urlQS());
+      const _done = () => {
+        if (ST.ch === 'par') { parFollowDate(); return; }
+        render();
+        history.replaceState(null, '', urlQS());
+      };
+      /* 懒加载（候补⑨）：那天明细还没拉就先拉再画；「全部日期」= 补齐所有日块；已有数据直接画 */
+      if (v === 'all') { if (ST.loadAll) ST.loadAll().then(_done); else _done(); }
+      else if (ST.haveDay && !ST.haveDay(v)) { if (ST.ensureDay) ST.ensureDay(v).then(_done); else _done(); }
+      else _done();
       return;
     }
     if (cl('[data-pfollow]')) { parFollowDate(); return; }   // 组票跟到日期条所选的销售日
@@ -1202,40 +1234,68 @@ async function boot() {
     try { return await r.json(); } catch (e) { return null; }
   };
 
-  // 按日分块补齐历史（候补⑥）：返回 {total, loaded, fail}；老出口无清单 → null（走全量包）
-  const _loadDays = async () => {
-    const man = (ST.data && ST.data.days) || null;
-    if (!man || !man.length) return null;
-    const have = {};
-    for (const m of (ST.data.matches || [])) have[m.d] = 1;
-    const todo = man.filter((x) => x && x.d && !have[x.d]);
-    ST.dayLoad = { total: man.length, loaded: man.length - todo.length, fail: 0 };
+  // 按日懒加载（候补⑨）：boot 只带近 2 日场次 + 后端 daily 块（近 30 天逐日战绩），
+  // 切到某天 / 日历某天才拉 data/v2_day/<d>.json?v=<sha>（~54KB，按日独立缓存）；
+  // 「全部日期」才补齐所有日块。老出口没有 days 清单 → 回退全量包（仅兼容保底）。
+  const _man = () => (((ST.data && ST.data.days) || []).filter(x => x && x.d));
+  const _haveDay = (d) => (ST.data.matches || []).some(m => m.d === d);
+  const _dayN = () => _man().filter(x => _haveDay(x.d)).length;
+  const _mergeDay = (arr) => {
+    const ms = ST.data.matches || (ST.data.matches = []);
+    for (const m of arr) ms.push(m);
+    ms.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)));
+    if (ms.length && ST.data.meta) ST.data.meta.count = ms.length;
+    for (const k in dayStatCache) delete dayStatCache[k];
+  };
+  const _dayPro = {};
+  const _loadOne = (d) => {
+    if (!d || d === 'all' || _haveDay(d)) return Promise.resolve(true);
+    const x = _man().find(y => y.d === d);
+    if (!x) return Promise.resolve(false);
+    if (_dayPro[d]) return _dayPro[d];
+    _dayPro[d] = (async () => {
+      try {
+        const r = await fetch('data/v2_day/' + encodeURIComponent(d) + '.json?v=' + (x.sha || ''), { cache: 'force-cache' });
+        if (!r || !r.ok) return false;
+        const j = await r.json();
+        _mergeDay((j && j.matches) || []);
+        ST.dayLoad = { total: _man().length, loaded: _dayN(), fail: 0 };
+        return true;
+      } catch (e) { return false; }
+    })();
+    return _dayPro[d];
+  };
+  // 「全部日期」才补齐：4 日一批，落盘即重画、保持滚动位置
+  const _loadAll = async () => {
+    const todo = _man().filter(x => !_haveDay(x.d));
+    ST.dayLoad = { total: _man().length, loaded: _dayN(), fail: 0 };
     const BATCH = 4;
     for (let i = 0; i < todo.length; i += BATCH) {
       const part = todo.slice(i, i + BATCH);
-      const got = await Promise.all(part.map(async (x) => {
-        try {
-          const r = await fetch('data/v2_day/' + encodeURIComponent(x.d) + '.json?v=' + (x.sha || ''), { cache: 'force-cache' });
-          if (!r || !r.ok) return null;
-          const j = await r.json();
-          return (j && j.matches) || null;
-        } catch (e) { return null; }
-      }));
-      for (let k = 0; k < part.length; k++) {
-        const arr = got[k];
-        if (!arr) { ST.dayLoad.fail++; continue; }
-        for (const m of arr) ST.data.matches.push(m);
-        ST.dayLoad.loaded++;
-      }
-      ST.data.matches.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)));
-      for (const k in dayStatCache) delete dayStatCache[k];
-      ST.partial = ST.dayLoad.fail > 0 || ST.dayLoad.loaded < ST.dayLoad.total;
-      if (ST.data.matches.length && ST.data.meta) ST.data.meta.count = ST.data.matches.length;
+      const got = await Promise.all(part.map(x => _loadOne(x.d)));
+      for (let k = 0; k < part.length; k++) if (!got[k]) ST.dayLoad.fail++;
+      ST.dayLoad.loaded = _dayN();
       const _y = window.scrollY;
       try { render(); } catch (e) {}
       if (_y) window.scrollTo(0, _y);
     }
     return ST.dayLoad;
+  };
+  ST.haveDay = (d) => _haveDay(d);            // 点击处理器在 bind() 作用域里，走 ST 挂出去
+  ST.ensureDay = (d) => _ensureDay(d);
+  ST.loadAll = () => _loadAll();
+  // 切日：那天还没拉就先拉再画（失败按预览态画，不卡页面）
+  const _ensureDay = (d) => {
+    if (!d || d === 'all' || _haveDay(d)) return Promise.resolve(true);
+    const _y = window.scrollY;
+    ST.dayPending = d;                          // 让空态显示「该日明细载入中…」而不是「这天没有场次」
+    try { render(); } catch (e) {}
+    return _loadOne(d).then((ok) => {
+      ST.dayPending = null;
+      try { render(); } catch (e) {}
+      if (_y) window.scrollTo(0, _y);
+      return ok;
+    });
   };
 
   const _failLoad = () => {
@@ -1268,39 +1328,37 @@ async function boot() {
     if (ST.ch === 'par') ST.par.chan = ST.par.chan || 'hg';
   }
 
-  // ① 首屏小包到位就先画（不等 3MB 大包）
+  // ① 首屏小包到位就先画（不等全量大包）
   if (booted) await firstPaint();
-  // 12 秒还没补齐全量包 → 把「载入中」换成可读的慢网提示（不是常驻占位）
-  setTimeout(() => { if (ST.partial) { ST.slow = true; try { render(); } catch (e) {} } }, 12000);
 
-  // ② 历史日按需补齐（候补⑥ 2026-12-20）：不再等 1.4MB 全量包 —— 清单 data/v2_days.json
-  //    已经塞在首屏包里，逐日拉 data/v2_day/<d>.json?v=<sha>（每块 ~54KB，按日独立缓存，
-  //    sha 变了才重下），每 4 日一批落盘即重画、保持滚动位置。老出口没有 v2_day/ → 回退全量包。
-  const _dy = booted ? await _loadDays() : null;
-  if (_dy) {
-    ST.partial = _dy.fail > 0;                                  // 有日块没下来 → 曲线仍别画半截
-    if (_dy.fail > 0) ST.slow = true;
-    for (const k in dayStatCache) delete dayStatCache[k];
-    if (!booted) await firstPaint();
-    else { const _y = window.scrollY; render(); if (_y) window.scrollTo(0, _y); }
-  } else {
-  // ②' 老全量包路径（出口没有 v2_day/ 时的兜底）
-  const full = await _loadFull();
-  if (full) {
-    ST.data = full;
+  // ② 首屏即完整可读（候补⑨ 懒加载 2026-12-20）：boot 带近 2 日场次 + 后端 daily 块（近 30 天逐日战绩）
+  //    → 14 天曲线 / 逐日战绩表 / 日历预览都不缺，历史明细改成**按需**：切到某天或日历某天才拉
+  //    data/v2_day/<d>.json?v=<sha>（~54KB，按日独立缓存），「全部日期」才补齐所有日块。
+  //    老出口没有 days 清单 → 回退全量包（仅兼容保底，不是并行分支）。
+  if (booted && _man().length) {
     ST.partial = false;
-    for (const k in dayStatCache) delete dayStatCache[k];       // 首屏只算过近 2 日，缓存要作废
-    if (!booted) await firstPaint();
-    else { const _y = window.scrollY; render(); if (_y) window.scrollTo(0, _y); }   // 补齐历史/曲线/日历, 保留滚动位置
-  } else if (!booted) {
-    _failLoad();
-    return;
-  } else {
-    // 首屏画出来了但全量包没到位（断网/超时）→ 别让「历史明细载入中…」常驻
-    ST.partial = false;
-    ST.fullFail = true;
+    ST.dayLoad = { total: _man().length, loaded: _dayN(), fail: 0 };
     try { render(); } catch (e) {}
-  }
+    const w = dateOf(ST.date);                  // 直链 / 复访带具体日期 → 只拉那一天
+    if (w === 'all') await _loadAll();
+    else if (w && !_haveDay(w)) await _ensureDay(w);
+  } else {
+    // ②' 老全量包路径（出口没有 v2_day/ 时的兜底）
+    const full = await _loadFull();
+    if (full) {
+      ST.data = full;
+      ST.partial = false;
+      for (const k in dayStatCache) delete dayStatCache[k];       // 首屏只算过近 2 日，缓存要作废
+      if (!booted) await firstPaint();
+      else { const _y = window.scrollY; render(); if (_y) window.scrollTo(0, _y); }
+    } else if (!booted) {
+      _failLoad();
+      return;
+    } else {
+      ST.partial = false;
+      ST.fullFail = true;
+      try { render(); } catch (e) {}
+    }
   }
 
   const id = qs('id');

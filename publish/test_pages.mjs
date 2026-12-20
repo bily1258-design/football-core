@@ -78,9 +78,19 @@ export default {
 
     // ③c 前端按日按需加载（老出口无 v2_day/ 时回退全量包）
     const js = readFileSync(join(pages, "v2.js"), "utf8");
-    ok(js.includes("data/v2_day/") && js.includes("_loadDays"), "v2.js 按日拉块");
+    ok(js.includes("data/v2_day/") && js.includes("_loadOne") && js.includes("_ensureDay"), "v2.js 按日懒加载（候补⑨）");
     ok(js.includes("ST.data.days") && js.includes("_loadFull"), "v2.js 保留无清单时回退全量包");
     ok(js.includes("dayLoad"), "v2.js 暴露按日进度 dayLoad");
+    // ③c-2 候补⑨：首屏不再后台拉全部日块（真按需）—— 只有切日/全部日期才拉
+    ok(!js.includes("_loadDays"), "v2.js 首屏不再自动补齐全部日块");
+    ok(js.includes("if (booted && _man().length)") && js.includes("ST.ensureDay") && js.includes("ST.loadAll"),
+      "v2.js 首屏只画 boot，明细分给切日(lazy)/全部日期(lazy)两条路");
+    ok(js.includes("if (v === 'all') { if (ST.loadAll) ST.loadAll().then(_done); else _done(); }"),
+      "「全部日期」才补齐所有日块");
+    ok(js.includes("ST.dayPending") && js.includes("该日明细载入中"), "切日未到位时给载入提示，不报「这天没有场次」");
+    ok(js.includes("function dailyRow") && js.includes("pre: 1"), "未加载日子的日历/日期条用后端 daily 块预览（前端不重算）");
+    ok(js.includes("const dyRows = ((ST.data.daily || {}).rows) || []") && js.includes("dyBy"),
+      "近 14 天曲线改读后端 daily 块（首屏即可画）");
 
     // ③d 逐日战绩块（候补⑧）：后端 daily 单点算，前端只渲染
     ok(!!(doc.daily && Array.isArray(doc.daily.rows) && doc.daily.rows.length > 0), "v2.json 带 daily 逐日战绩块");
