@@ -52,6 +52,75 @@ def load_snaps():
     return out
 
 
+AH_SIDE = {"home": 0, "away": 1}
+
+
+def clv_ah(rows, snaps):
+    """让球盘（两向）CLV：只覆盖 hg 频道（盘口/水位与 500 皇冠盘 asian.hg 同源）。
+
+    硬约束（缺一条即 skip，不编数）：
+      ① 频道 star>=1 且 pick ∈ {home, away}
+      ② live 快照里存在 ah 结构（静态快照的 ah 只是 facts 盘口数字，剔掉）
+      ③ 开盘/收盘盘口与 book 一致，且与频道 handicap 一致（盘口漂移 → 隐含不可比）
+      ④ 开/收不是同一份快照
+    bd 是让球三向，市场侧没有同盘的「让胜/让平/让负」真实价，故不判定。
+    """
+    vals, detail, skipped = [], [], 0
+    for r in rows:
+        fid = str(r.get("fid"))
+        c = (r.get("channels") or {}).get("hg")
+        if not c or int(c.get("star") or 0) < 1 or c.get("pick") not in AH_SIDE:
+            continue
+        side = AH_SIDE[c["pick"]]
+        ch_hcp = c.get("handicap")
+        have = []
+        for s in snaps:
+            if not s.get("live"):
+                continue
+            e = s["fids"].get(fid)
+            if e and isinstance(e.get("ah"), dict) and e["ah"].get("implied"):
+                have.append((s, e))
+        if len(have) < 2:
+            skipped += 1
+            continue
+        kick = None
+        for _, e in have:
+            if e.get("match_time"):
+                kick = _ts(e["match_time"])
+                break
+        op_s, op = have[0]
+        pre = [se for se in have if (not kick or not se[0]["ts"] or se[0]["ts"] <= kick)]
+        cl_s, cl = (pre[-1] if pre else have[-1])
+        if op_s is cl_s:
+            skipped += 1
+            continue
+        a_op, a_cl = op["ah"], cl["ah"]
+        try:
+            if a_op.get("book") != a_cl.get("book"):
+                skipped += 1
+                continue
+            if float(a_op.get("handicap")) != float(a_cl.get("handicap")):
+                skipped += 1
+                continue
+            if ch_hcp is not None and float(a_op.get("handicap")) != float(ch_hcp):
+                skipped += 1
+                continue
+        except (TypeError, ValueError):
+            skipped += 1
+            continue
+        clv = round(a_cl["implied"][side] - a_op["implied"][side], 4)
+        vals.append(clv)
+        if len(detail) < 40:
+            detail.append({"fid": fid, "pick": c["pick"], "star": c.get("star"),
+                           "handicap": a_op.get("handicap"), "book": a_op.get("book"),
+                           "open": a_op["implied"][side], "close": a_cl["implied"][side],
+                           "clv": clv})
+    return {"n": len(vals), "skipped": skipped,
+            "mean_clv": round(sum(vals) / len(vals), 4) if vals else None,
+            "share_positive": round(sum(1 for v in vals if v > 0) / len(vals), 4) if vals else None,
+            "detail": detail}
+
+
 def main() -> int:
     snaps = load_snaps()
     body = {"n_snapshots": len(snaps),
@@ -134,6 +203,10 @@ def main() -> int:
         "detail": detail,
         "auto_apply": False,
     })
+    ah = clv_ah(rows, snaps)
+    body["ah"] = ah
+    body["ah_rule"] = ("两向 CLV 仅覆盖 hg 频道（皇冠盘，与 500 asian.hg 同源），"
+                       "盘口须开/收/频道三处一致；bd 是让球三向、市场无同盘真实价 → 不判定")
     return _write(body)
 
 

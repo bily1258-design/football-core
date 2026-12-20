@@ -72,6 +72,17 @@ export default {
       ok(cc.status === "insufficient_history", "样本不足报 insufficient_history");
     }
     ok(Array.isArray(cc.snapshots) && cc.snapshots.length === cc.n_snapshots, "snapshots 与 n_snapshots 一致");
+    // 两向（让球盘）CLV：hg 频道专用；n 为 0 时 mean_clv/share_positive 必须为 null（不编数）
+    ok(!!cc.ah && typeof cc.ah.n === "number", "clv_close 给两向(让球盘)分块 ah");
+    if (cc.ah.n === 0) {
+      ok(cc.ah.mean_clv === null && cc.ah.share_positive === null, "两向 CLV 零样本时不编均值");
+    } else {
+      ok(typeof cc.ah.mean_clv === "number" && typeof cc.ah.share_positive === "number",
+        "两向 CLV 给均值与正值占比");
+      ok(cc.ah.detail.every((d) => d.book === "hg" && d.handicap !== null),
+        "两向 CLV 明细带 book/盘口");
+    }
+    ok(/hg/.test(String(cc.ah_rule || "")), "ah_rule 写明仅覆盖 hg（皇冠盘）");
 
     // ④ 台账只读汇总，带版本与窗口
     const led = J("evaluate/ledger/ledger.json");
