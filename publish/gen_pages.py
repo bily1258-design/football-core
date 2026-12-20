@@ -45,8 +45,13 @@ def sha12(b: bytes) -> str:
 
 
 def build_boot(doc: dict, today: str | None = None) -> dict:
-    """首屏小包：全部顶层块 + 近 2 日场次，标 partial=true。"""
-    t = today or datetime.date.today().isoformat()
+    """首屏小包：全部顶层块 + 近 2 日场次，标 partial=true。
+
+    「今天」优先取 doc.meta.today（gen_v2 写死的运行日），不再用系统时钟：
+    否则跨零点重跑会把 boot 的场次窗口挪一天，破坏「同输入重跑逐字节一致」。
+    """
+    t = (today or (doc.get("meta") or {}).get("today")
+         or datetime.date.today().isoformat())
     keep_from = (datetime.date.fromisoformat(t)
                  - datetime.timedelta(days=BOOT_KEEP_DAYS)).isoformat()
     ms = [m for m in doc.get("matches", []) if (m.get("d") or "") >= keep_from]

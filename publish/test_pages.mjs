@@ -87,6 +87,11 @@ export default {
     ok(js.includes("_cp.classList.contains('show')) renderCal()"), "日历弹层开着时 render() 带重画：懒加载后虚线格即时变实算");
     ok(js.includes("st.w === 'lz' ? ' lz'") && js.includes("st.w === 'uns' ? ' uns'") && js.includes("· 未出结果"),
       "日历格区分三态：实算 / 预览(虚线) / 有场次未出结果(空心点)");
+    // 日历格 title 直接印命中/未中数（不用点进去才知道），每格都带 title
+    ok(js.includes("命中 ' + st.hit + ' / 未中 ' + st.miss") && js.includes("' · ' + st.n + ' 场'"),
+      "日历格 title 印命中/未中（实算与预览格同源，不重算）");
+    ok(/cells \+= '<div class="' \+ cls \+ '" data-d="' \+ iso \+ '"' \+ ' title=/.test(js),
+      "日历格无论有无场次都输出 title（悬停有反馈，不再只预览格才有）");
     const css = readFileSync(join(pages, "v2.css"), "utf8");
     ok(css.includes(".day-prog .trk i"), "进度条样式单点在 v2.css（.day-prog/.trk）");
     ok(css.includes(".cal-cell.lz{") && css.includes(".cal-cell.uns .den i.on{"), "日历三态样式落地");
@@ -132,6 +137,15 @@ export default {
       }
       ok(statSync(join(pages, "data", "v2.json")).size === Buffer.byteLength(v2b),
         "data/v2.json 字节数稳定");
+      // boot 的场次窗口必须锚在 doc.meta.today（运行日），不能读系统时钟——
+      // 否则跨零点跑测试会把「昨天起」挪成「今天起」，day 边界上必挂
+      const gp = readFileSync(P("publish", "gen_pages.py"), "utf8");
+      ok(gp.includes('(doc.get("meta") or {}).get("today")') && !/\n    t = today or datetime\.date\.today/.test(gp),
+        "gen_pages.boot 的「今天」锚 doc.meta.today（跨零点幂等）");
+      // boot 保留「meta.today − 1 天」起的场次（BOOT_KEEP_DAYS=1），窗口以运行日为准
+      const bootFrom = new Date(Date.parse(doc.meta.today + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+      ok(boot.matches.length > 0 && boot.matches.every((m) => (m.d || "") >= bootFrom),
+        `boot 场次都 ≥ meta.today−1（${bootFrom}），首屏窗口不读系统时钟`);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

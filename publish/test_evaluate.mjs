@@ -138,6 +138,12 @@ export default {
     ok(Array.isArray(led.daily_drift) && led.daily_drift.length === 0, "日档无漂移（按日重算 == 归档）");
     ok(daily.filter((d) => d.final).every((d) => d.settled === d.recomputed && d.recheck !== "drift"),
        "过去日终档不可变（final 且重算一致）");
+    // final 只能是「该日待赛清零且有结算」——不能按 date<today 提前冻结：
+    // 补录比分回来晚（12-20 晚 pending=75 → 次日 244 场），一冻结就永久变成 daily_drift。
+    const finDocs = daily.filter((d) => d.final).map((d) => J("evaluate/ledger/daily/" + d.file));
+    ok(finDocs.length > 0 && finDocs.every((f) => f.pending === 0 && f.settled > 0),
+       `final 日档必须 pending==0 且有结算（${finDocs.length} 个终档）`);
+    ok(daily.some((d) => !d.final), "补录未回齐的日不冻结（仍有非终档）");
     const dayDoc = J("evaluate/ledger/daily/" + daily[daily.length - 1].file);
     ok(!!dayDoc.date && typeof dayDoc.final === "boolean" && !!dayDoc.rule && !!dayDoc.rule_version
        && !!dayDoc.by_channel_star, "日档带 date/final/rule/rule_version/by_channel_star");

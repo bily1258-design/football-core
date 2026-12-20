@@ -291,7 +291,12 @@ function renderCal() {
     const st = dayStat(iso);
     // 三态：明细已拉（实算）/ 预览（有后端 daily 行，明细没拉=虚线格）/ 有场次但当天还没出结果（空心点）
     const wcl = st.pre ? (st.w === 'lz' ? ' lz' : (st.w === 'uns' ? ' uns' : '')) : '';
-    const wtit = st.pre ? (st.w === 'lz' ? ' · 预览（点开拉当天明细）' : (st.w === 'uns' ? ' · 未出结果' : '')) : '';
+    // 悬停即见命中/未中：实算格用明细现算的 hit/miss，预览格用后端 daily 的同一组数（不重算）
+    const wtit = [
+      st.n ? ' · ' + st.n + ' 场' : '',
+      st.jd ? ' · 命中 ' + st.hit + ' / 未中 ' + st.miss : (st.n ? ' · 未出结果' : ''),
+      st.pre && st.w === 'lz' ? ' · 预览（点开拉当天明细）' : ''
+    ].join('');
     const cls = 'cal-cell' + (st.n ? ' has' : ' muted') + wcl + (iso === ST.date ? ' sel' : '');
     let inner = '<span>' + d + '</span>';
     if (st.n) {
@@ -302,7 +307,7 @@ function renderCal() {
       if (st.jd) inner += '<span class="hitdot ' + (st.hit > st.miss ? 'g' : (st.miss > st.hit ? 'r' : 'n')) + '"></span>';
     }
     // 每一天都给 data-d：无场次的日子只是淡显，仍可点（点了看到空态），避免「日历点了没反应」
-    cells += '<div class="' + cls + '" data-d="' + iso + '"' + (wtit ? ' title="' + esc(iso + wtit) + '"' : '') + '>' + inner + '</div>';
+    cells += '<div class="' + cls + '" data-d="' + iso + '"' + ' title="' + esc(iso + wtit) + '">' + inner + '</div>';
   }
   pop.innerHTML = `<div class="cal-head"><button class="cal-nav" data-cal="prev" aria-label="上个月">‹</button><b>${Y} 年 ${M} 月</b><button class="cal-nav" data-cal="next" aria-label="下个月">›</button></div>`
     + `<div class="cal-grid">${dow.map(x => '<div class="cal-dow">' + x + '</div>').join('')}${cells}</div>`
