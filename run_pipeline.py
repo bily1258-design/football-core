@@ -195,7 +195,11 @@ def stage_evaluate(m, since, until):
                               "--since", since or "2026-07-12", "--until", until or "2026-12-17"]),
             ("clv_close", ["evaluate/clv_close/clv_close.py"]),
             ("shadow", ["evaluate/shadow/shadow_eval.py", "--since", since or "2026-07-12",
-                        "--until", until or "2026-12-17"])]
+                        "--until", until or "2026-12-17"]),
+            # LGBM 只读旁路：走 DB 窗口而非快照（快照只留近几天，覆盖不到 30 天展示窗口）
+            ("lgbm", ["compute/predict/lgbm.py",
+                      "--since", pred_window_since(since or "2026-07-12"),
+                      "--until", until or "2026-12-17"])]
     done = {}
     for name, cmd in mods:
         try:

@@ -21,6 +21,8 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 from compute.settings import ROOT
 
 MODEL_PATH = ROOT / "models" / "lgbm_v11.json"
@@ -343,9 +345,44 @@ def predict_facts(facts, league_priors=None, model_path=None, poisson_by_fid=Non
     return out
 
 
+def facts_from_db(db_path, since, until):
+    """从 ingest/football.db::facts 读窗口内事实（与快照 facts 同形：DB 列 ↔ 顶层键一一对应）。
+
+    为什么要这条路：快照只留最近若干天（matches_YYYYMMDD.json），而展示窗口 30 天；
+    DB facts 有整月赔率 → LGBM 旁路才能对齐看板窗口内的每一场，不是只算两三天。
+    确定性：只按 (date, fid) 排序，不写 now()。
+    """
+    con = sqlite3.connect(str(db_path))
+    try:
+        rows = con.execute(
+            "select fid,date,match_time,league,home,away,score,markets_json,form_json,"
+            "flags_json,ids_json,asian_source,src,snapshot_date from facts "
+            "where date>=? and date<=? order by date, fid", (since, until)).fetchall()
+    finally:
+        con.close()
+    out, stamps = [], []
+    for r in rows:
+        f = {"fid": r[0], "date": r[1], "match_time": r[2], "league": r[3],
+             "home": r[4], "away": r[5], "score": r[6]}
+        for k, i in (("markets", 7), ("form", 8), ("flags", 9), ("ids", 10)):
+            v = r[i]
+            try:
+                f[k] = json.loads(v) if v else None
+            except Exception:
+                f[k] = None
+        f["asian_source"] = r[11]
+        f["src"] = r[12]
+        out.append(f)
+        if r[13]:
+            stamps.append(str(r[13]))
+    return out, stamps
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--snapshot", nargs="+", required=True)
+    ap.add_argument("--snapshot", nargs="+", default=None)
+    ap.add_argument("--since", default=None, help="不给 --snapshot 时：DB 窗口起点")
+    ap.add_argument("--until", default=None, help="不给 --snapshot 时：DB 窗口终点")
     ap.add_argument("--db", default=str(DB_PATH))
     ap.add_argument("--model", default=str(MODEL_PATH))
     # 产物落 dist/lgbm.json（compute 中间产物位置；对外产物目录只允许 publish 写，
@@ -355,11 +392,19 @@ def main(argv=None):
 
     facts = []
     created = []
-    for s in a.snapshot:
-        d = json.loads(Path(s).read_text())
-        facts.extend(d.get("facts") or d.get("rows") or [])
-        if d.get("created_at"):
-            created.append(str(d["created_at"]))
+    src_mode = "snapshot"
+    if a.snapshot:
+        for s in a.snapshot:
+            d = json.loads(Path(s).read_text())
+            facts.extend(d.get("facts") or d.get("rows") or [])
+            if d.get("created_at"):
+                created.append(str(d["created_at"]))
+    elif a.since and a.until:
+        src_mode = "db"
+        facts, stamps = facts_from_db(a.db, a.since, a.until)
+        created.extend(stamps)
+    else:
+        raise SystemExit("lgbm: 需要 --snapshot，或 --since/--until 走 DB 窗口")
     priors = league_priors_from_db(a.db)
     model = load_model(a.model)
     recs = predict_facts(facts, priors, a.model)
@@ -375,6 +420,8 @@ def main(argv=None):
                    "in_channels": False,
                    "note": "只读旁路: 结果不进频道输出/不进 v2.json"},
         "n_facts": len(facts), "n_ok": len(ok),
+        "source": src_mode,
+        "window": ({"since": a.since, "until": a.until} if src_mode == "db" else None),
         "n_no_odds": sum(1 for r in recs if r["status"] == "no_odds"),
         "n_no_model": sum(1 for r in recs if r["status"] == "no_model"),
         "coverage": {

@@ -90,6 +90,9 @@ f = doc["factors"]
 out["fac_gap"] = (f["gap_gt10"]["n"] == 1 and f["gap_gt10"]["hit"] == 1
                   and f["gap_05_10"]["n"] == 1 and f["gap_05_10"]["hit"] == 0)
 out["fac_no_fake"] = f["lgbm_on"]["rate"] is None and f["depth_fav"]["n"] is None
+# 三块对照（LGBM 同向/反向、深盘买上盘）都守同一条不编数规则：n 有值 ⇔ rate 有值
+out["fac_pair"] = all((b["n"] is None) == (b["rate"] is None)
+                      for b in (f["lgbm_on"], f["lgbm_off"], f["depth_fav"]))
 
 sr = doc["star_rule"]
 hk_thr = [float(r[0]) for r in rules["stars"]["hk"]["table"]]
@@ -152,6 +155,7 @@ export default {
       ["cm_none_when_empty", "channels_from_matches 无已结算行返回 None（退回 ledger）"],
       ["fac_gap", "factors 分差档用已完场样本现算（gap_gt10 1/2）"],
       ["fac_no_fake", "LGBM/深盘买上盘无样本 → rate/n 为 null"],
+      ["fac_pair", "LGBM 同向/反向/深盘买上盘三块 n 与 rate 同空同有（不编数）"],
       ["sr_from_config", "star_rule 阈值取自 config/rules.yaml"],
       ["sr_deep_watch", "star_rule 写明深盘≥1.5 一律观望（取自 rules.yaml）"],
       ["sr_parlay_min", "star_rule.parlay_min 取自 rules.yaml"],

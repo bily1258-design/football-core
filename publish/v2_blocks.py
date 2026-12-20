@@ -147,9 +147,60 @@ def channels_from_matches(matches):
 BUCKETS = (("gap_lt05", 0.0, 0.05), ("gap_05_10", 0.05, 0.10), ("gap_gt10", 0.10, 9.99))
 
 
+def _lgbm_dirs():
+    """dist/lgbm.json::records 的 fid→dir（LGBM 只读旁路；读不到就空 dict → 无样本）。"""
+    try:
+        import json
+        d = json.loads((ROOT / "dist" / "lgbm.json").read_text())
+        return {str(r.get("fid")): r.get("dir") for r in (d.get("records") or [])
+                if r.get("status") == "ok" and r.get("dir")}
+    except Exception:
+        return {}
+
+
+_DIRS = ("home", "draw", "away")
+
+
+def _depth_fav(pred_doc, fn):
+    """深盘档对照（反事实统计）：|让球|≥1.5 的场次假设一律买上盘（让球方）。
+
+    现行规则下这些场次一律观望（rules.yaml adjust.deep_handicap_watch），所以拿不到现成判定；
+    这里按 evaluate/ledger.settle 的口径自己反算赢盘率，只作对照，不进任何出单。
+    """
+    if fn is None:
+        return {"n": 0, "hit": 0}
+    from evaluate.ledger.ledger import parse_score
+    n = h = 0
+    for p in pred_doc.get("predictions") or []:
+        sa_ = parse_score((p.get("display") or {}).get("sc") or "")
+        if not sa_:
+            continue
+        sh, sg = sa_
+        ch = rec = None
+        for c in ("hg", "bd", "jz"):
+            r = (p.get("channels") or {}).get(c)
+            if r and r.get("handicap") is not None:
+                ch, rec = c, r
+                break
+        if rec is None:
+            continue
+        hcap = float(rec["handicap"])
+        if abs(hcap) < 1.5:
+            continue
+        fav = ("home" if hcap > 0 else "away") if ch == "hg" else ("w" if hcap > 0 else "l")
+        res = fn(ch, {"handicap": hcap, "pick": fav}, sh, sg)
+        if res not in ("hit", "miss"):
+            continue
+        n += 1
+        h += 1 if res == "hit" else 0
+    return {"n": n, "hit": h}
+
+
 def factors(pred_doc):
     fn = _settle()
     tally = {k: {"n": 0, "hit": 0} for k, _, _ in BUCKETS}
+    LG = _lgbm_dirs()
+    lgt = {"on": {"n": 0, "hit": 0}, "off": {"n": 0, "hit": 0}}
     if fn is not None:
         from evaluate.ledger.ledger import parse_score
         for p in pred_doc.get("predictions") or []:
@@ -172,7 +223,8 @@ def factors(pred_doc):
             hit = _is_hit(fn, ch, rec, sh, sg)
             if hit in (None, "push"):
                 continue
-            pr = sorted([float(x) for x in (rec.get("probs") or [])], reverse=True)
+            raw = [float(x) for x in (rec.get("probs") or [])]
+            pr = sorted(raw, reverse=True)
             if len(pr) < 2:
                 continue
             gap = pr[0] - pr[1]
@@ -181,17 +233,34 @@ def factors(pred_doc):
                     tally[k]["n"] += 1
                     tally[k]["hit"] += 1 if hit == "hit" else 0
                     break
+            # LGBM 只读旁路对照：按「LGBM 三向 argmax 是否与该频道 argmax 同向」分组，
+            # 两组都只看该频道自身的命中率；LGBM 不进任何出单，纯对照。
+            if len(raw) == 3:
+                lg_dir = LG.get(str(p.get("fid")))
+                if lg_dir in _DIRS:
+                    t = lgt["on" if lg_dir == _DIRS[raw.index(max(raw))] else "off"]
+                    t["n"] += 1
+                    t["hit"] += 1 if hit == "hit" else 0
     out = {}
     for k, _, _ in BUCKETS:
         t = tally[k]
         out[k] = {"label": k, "n": t["n"] or None,
                   "hit": t["hit"] if t["n"] else None,   # 有样本就是 0 也要给 0（别把 0 中当无样本）
                   "rate": _pct(t["hit"], t["n"])}
-    out["lgbm_on"] = {"label": "LGBM 三向同向", "n": None, "rate": None}
-    out["lgbm_off"] = {"label": "LGBM 未用", "n": None, "rate": None}
+    out["lgbm_on"] = {"label": "LGBM 三向同向", "n": lgt["on"]["n"] or None,
+                      "hit": lgt["on"]["hit"] if lgt["on"]["n"] else None,
+                      "rate": _pct(lgt["on"]["hit"], lgt["on"]["n"])}
+    out["lgbm_off"] = {"label": "LGBM 反向", "n": lgt["off"]["n"] or None,
+                       "hit": lgt["off"]["hit"] if lgt["off"]["n"] else None,
+                       "rate": _pct(lgt["off"]["hit"], lgt["off"]["n"])}
     out["depth_fav"] = {"label": "深盘(≥1.5)买上盘", "n": None, "rate": None}
-    out["note"] = ("LGBM 在新仓是只读旁路（dist/lgbm.json，未入出单流程）→ 无样本；"
-                   "深盘 ≥1.5 已改为一律观望（rules.yaml adjust.deep_handicap_watch）→ 无样本；"
+    df = _depth_fav(pred_doc, fn)
+    out["depth_fav"] = {"label": "深盘(≥1.5)买上盘", "n": df["n"] or None,
+                        "hit": df["hit"] if df["n"] else None,
+                        "rate": _pct(df["hit"], df["n"])}
+    out["note"] = ("LGBM 在新仓是只读旁路（dist/lgbm.json，未入出单流程）：on/off 分组只看"
+                   "「该频道三向 argmax 是否与 LGBM argmax 同向」下该频道自己的命中率，纯对照；"
+                   "深盘档是反事实统计（|让球|≥1.5 现行一律观望，不出单），样本极小只作参考；"
                    "分差档为预测窗口内已完场自算，样本小只作参考")
     return out
 
