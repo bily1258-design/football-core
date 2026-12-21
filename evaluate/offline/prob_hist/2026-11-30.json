@@ -1,0 +1,905 @@
+{
+ "date": "2026-11-30",
+ "rows": [
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2912947",
+   "hcp": null,
+   "p": 0.4747,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "2912947",
+   "hcp": null,
+   "p": 0.6283,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2912951",
+   "hcp": null,
+   "p": 0.3845,
+   "pick": "home",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "2/1/3",
+   "fid": "2912951",
+   "hcp": null,
+   "p": 0.699,
+   "pick": "total_goals_top3",
+   "s": 4
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "2912952",
+   "hcp": null,
+   "p": 0.3758,
+   "pick": "away",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "2/1/3",
+   "fid": "2912952",
+   "hcp": null,
+   "p": 0.7139,
+   "pick": "total_goals_top3",
+   "s": 5
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "3010682",
+   "hcp": null,
+   "p": 0.3982,
+   "pick": "away",
+   "s": 0
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3010682",
+   "hcp": null,
+   "p": 0.6392,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2995415",
+   "hcp": null,
+   "p": 0.4625,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "2995415",
+   "hcp": null,
+   "p": 0.6703,
+   "pick": "total_goals_top3",
+   "s": 3
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "3040843",
+   "hcp": null,
+   "p": 0.4037,
+   "pick": "away",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/4",
+   "fid": "3040843",
+   "hcp": null,
+   "p": 0.6407,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3003219",
+   "hcp": null,
+   "p": 0.5458,
+   "pick": "home",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3003219",
+   "hcp": null,
+   "p": 0.6379,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3003959",
+   "hcp": null,
+   "p": 0.4649,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3003959",
+   "hcp": null,
+   "p": 0.6383,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3018880",
+   "hcp": null,
+   "p": 0.4698,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3018880",
+   "hcp": null,
+   "p": 0.6337,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3012360",
+   "hcp": null,
+   "p": 0.3556,
+   "pick": "home",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "2/1/3",
+   "fid": "3012360",
+   "hcp": null,
+   "p": 0.7031,
+   "pick": "total_goals_top3",
+   "s": 4
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2993875",
+   "hcp": null,
+   "p": 0.7427,
+   "pick": "home",
+   "s": 5
+  },
+  {
+   "ch": "tg",
+   "cn": "4/5/3",
+   "fid": "2993875",
+   "hcp": null,
+   "p": 0.5612,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "2998294",
+   "hcp": null,
+   "p": 0.5637,
+   "pick": "away",
+   "s": 4
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "2998294",
+   "hcp": null,
+   "p": 0.6803,
+   "pick": "total_goals_top3",
+   "s": 3
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "3036483",
+   "hcp": null,
+   "p": 0.4839,
+   "pick": "away",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/4",
+   "fid": "3036483",
+   "hcp": null,
+   "p": 0.6405,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "3039953",
+   "hcp": null,
+   "p": 0.5701,
+   "pick": "away",
+   "s": 4
+  },
+  {
+   "ch": "tg",
+   "cn": "2/1/3",
+   "fid": "3039953",
+   "hcp": null,
+   "p": 0.7105,
+   "pick": "total_goals_top3",
+   "s": 5
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "3003629",
+   "hcp": null,
+   "p": 0.5118,
+   "pick": "away",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3003629",
+   "hcp": null,
+   "p": 0.6368,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "3013773",
+   "hcp": null,
+   "p": 0.3522,
+   "pick": "away",
+   "s": 0
+  },
+  {
+   "ch": "tg",
+   "cn": "2/1/3",
+   "fid": "3013773",
+   "hcp": null,
+   "p": 0.724,
+   "pick": "total_goals_top3",
+   "s": 5
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "3014189",
+   "hcp": null,
+   "p": 0.4439,
+   "pick": "away",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3014189",
+   "hcp": null,
+   "p": 0.6335,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3010483",
+   "hcp": null,
+   "p": 0.5574,
+   "pick": "home",
+   "s": 4
+  },
+  {
+   "ch": "tg",
+   "cn": "3/4/2",
+   "fid": "3010483",
+   "hcp": null,
+   "p": 0.6152,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3023535",
+   "hcp": null,
+   "p": 0.5298,
+   "pick": "home",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "3023535",
+   "hcp": null,
+   "p": 0.6423,
+   "pick": "total_goals_top3",
+   "s": 2
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2912953",
+   "hcp": null,
+   "p": 0.6346,
+   "pick": "home",
+   "s": 4
+  },
+  {
+   "ch": "tg",
+   "cn": "4/3/5",
+   "fid": "2912953",
+   "hcp": null,
+   "p": 0.5765,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3003637",
+   "hcp": null,
+   "p": 0.6024,
+   "pick": "home",
+   "s": 4
+  },
+  {
+   "ch": "tg",
+   "cn": "3/4/5",
+   "fid": "3003637",
+   "hcp": null,
+   "p": 0.5843,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3005437",
+   "hcp": null,
+   "p": 0.546,
+   "pick": "home",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3005437",
+   "hcp": null,
+   "p": 0.6397,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3018876",
+   "hcp": null,
+   "p": 0.4029,
+   "pick": "home",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3018876",
+   "hcp": null,
+   "p": 0.6386,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "3040835",
+   "hcp": null,
+   "p": 0.5045,
+   "pick": "away",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "3040835",
+   "hcp": null,
+   "p": 0.69,
+   "pick": "total_goals_top3",
+   "s": 4
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "2910991",
+   "hcp": null,
+   "p": 0.5406,
+   "pick": "away",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "2910991",
+   "hcp": null,
+   "p": 0.6392,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "2910996",
+   "hcp": null,
+   "p": 0.3979,
+   "pick": "away",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "2910996",
+   "hcp": null,
+   "p": 0.69,
+   "pick": "total_goals_top3",
+   "s": 4
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "2996220",
+   "hcp": null,
+   "p": 0.5218,
+   "pick": "away",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "2996220",
+   "hcp": null,
+   "p": 0.6335,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3036482",
+   "hcp": null,
+   "p": 0.4347,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/4/2",
+   "fid": "3036482",
+   "hcp": null,
+   "p": 0.6132,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3003216",
+   "hcp": null,
+   "p": 0.5028,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/4/2",
+   "fid": "3003216",
+   "hcp": null,
+   "p": 0.6092,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2993877",
+   "hcp": null,
+   "p": 0.449,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/4/2",
+   "fid": "2993877",
+   "hcp": null,
+   "p": 0.6093,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2995412",
+   "hcp": null,
+   "p": 0.3922,
+   "pick": "home",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "2995412",
+   "hcp": null,
+   "p": 0.6472,
+   "pick": "total_goals_top3",
+   "s": 2
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3013780",
+   "hcp": null,
+   "p": 0.421,
+   "pick": "home",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "3013780",
+   "hcp": null,
+   "p": 0.6852,
+   "pick": "total_goals_top3",
+   "s": 4
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3014188",
+   "hcp": null,
+   "p": 0.567,
+   "pick": "home",
+   "s": 4
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3014188",
+   "hcp": null,
+   "p": 0.6213,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3116278",
+   "hcp": null,
+   "p": 0.5713,
+   "pick": "home",
+   "s": 4
+  },
+  {
+   "ch": "tg",
+   "cn": "4/3/5",
+   "fid": "3116278",
+   "hcp": null,
+   "p": 0.5765,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3023534",
+   "hcp": null,
+   "p": 0.4679,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3023534",
+   "hcp": null,
+   "p": 0.6271,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "2921293",
+   "hcp": null,
+   "p": 0.5426,
+   "pick": "away",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "2921293",
+   "hcp": null,
+   "p": 0.6368,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2921296",
+   "hcp": null,
+   "p": 0.5448,
+   "pick": "home",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "3/4/2",
+   "fid": "2921296",
+   "hcp": null,
+   "p": 0.5965,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2910990",
+   "hcp": null,
+   "p": 0.5221,
+   "pick": "home",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "3/4/2",
+   "fid": "2910990",
+   "hcp": null,
+   "p": 0.5921,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2910993",
+   "hcp": null,
+   "p": 0.4338,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "2910993",
+   "hcp": null,
+   "p": 0.6337,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2910994",
+   "hcp": null,
+   "p": 0.4506,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "2910994",
+   "hcp": null,
+   "p": 0.6852,
+   "pick": "total_goals_top3",
+   "s": 4
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "2910987",
+   "hcp": null,
+   "p": 0.3953,
+   "pick": "away",
+   "s": 0
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "2910987",
+   "hcp": null,
+   "p": 0.6557,
+   "pick": "total_goals_top3",
+   "s": 2
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2921290",
+   "hcp": null,
+   "p": 0.3849,
+   "pick": "home",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "2/1/3",
+   "fid": "2921290",
+   "hcp": null,
+   "p": 0.6951,
+   "pick": "total_goals_top3",
+   "s": 4
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2921294",
+   "hcp": null,
+   "p": 0.4428,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "2921294",
+   "hcp": null,
+   "p": 0.6555,
+   "pick": "total_goals_top3",
+   "s": 2
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2921295",
+   "hcp": null,
+   "p": 0.4536,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "2921295",
+   "hcp": null,
+   "p": 0.6365,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "2921297",
+   "hcp": null,
+   "p": 0.5238,
+   "pick": "home",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "2921297",
+   "hcp": null,
+   "p": 0.637,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3117283",
+   "hcp": null,
+   "p": 0.5833,
+   "pick": "home",
+   "s": 4
+  },
+  {
+   "ch": "tg",
+   "cn": "4/5/3",
+   "fid": "3117283",
+   "hcp": null,
+   "p": 0.5705,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3116376",
+   "hcp": null,
+   "p": 0.4522,
+   "pick": "home",
+   "s": 2
+  },
+  {
+   "ch": "tg",
+   "cn": "4/3/5",
+   "fid": "3116376",
+   "hcp": null,
+   "p": 0.5837,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3116375",
+   "hcp": null,
+   "p": 0.5316,
+   "pick": "home",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "3/2/4",
+   "fid": "3116375",
+   "hcp": null,
+   "p": 0.6263,
+   "pick": "total_goals_top3",
+   "s": 1
+  },
+  {
+   "ch": "hk",
+   "cn": "客胜",
+   "fid": "3117231",
+   "hcp": null,
+   "p": 0.4217,
+   "pick": "away",
+   "s": 1
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/1",
+   "fid": "3117231",
+   "hcp": null,
+   "p": 0.6588,
+   "pick": "total_goals_top3",
+   "s": 2
+  },
+  {
+   "ch": "hk",
+   "cn": "主胜",
+   "fid": "3117232",
+   "hcp": null,
+   "p": 0.5225,
+   "pick": "home",
+   "s": 3
+  },
+  {
+   "ch": "tg",
+   "cn": "2/3/4",
+   "fid": "3117232",
+   "hcp": null,
+   "p": 0.641,
+   "pick": "total_goals_top3",
+   "s": 2
+  }
+ ]
+}

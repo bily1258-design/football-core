@@ -10,8 +10,95 @@
    "value": 0.0987
   }
  ],
+ "cal_trend": {
+  "channels": {
+   "bd": {
+    "delta": 0.0,
+    "first": "2026-12-21",
+    "gap_first": 0.0643,
+    "gap_last": 0.0643,
+    "last": "2026-12-21",
+    "mean_gap": 0.0643,
+    "n_days": 1,
+    "ready": false,
+    "series": [
+     [
+      "2026-12-21",
+      0.0643
+     ]
+    ]
+   },
+   "hg": {
+    "delta": 0.0,
+    "first": "2026-12-21",
+    "gap_first": -0.0731,
+    "gap_last": -0.0731,
+    "last": "2026-12-21",
+    "mean_gap": -0.0731,
+    "n_days": 1,
+    "ready": false,
+    "series": [
+     [
+      "2026-12-21",
+      -0.0731
+     ]
+    ]
+   },
+   "hk": {
+    "delta": 0.0,
+    "first": "2026-12-21",
+    "gap_first": -0.0245,
+    "gap_last": -0.0245,
+    "last": "2026-12-21",
+    "mean_gap": -0.0245,
+    "n_days": 1,
+    "ready": false,
+    "series": [
+     [
+      "2026-12-21",
+      -0.0245
+     ]
+    ]
+   },
+   "jz": {
+    "delta": 0.0,
+    "first": "2026-12-21",
+    "gap_first": 0.1501,
+    "gap_last": 0.1501,
+    "last": "2026-12-21",
+    "mean_gap": 0.1501,
+    "n_days": 1,
+    "ready": false,
+    "series": [
+     [
+      "2026-12-21",
+      0.1501
+     ]
+    ]
+   },
+   "tg": {
+    "delta": 0.0,
+    "first": "2026-12-21",
+    "gap_first": 0.041,
+    "gap_last": 0.041,
+    "last": "2026-12-21",
+    "mean_gap": 0.041,
+    "n_days": 1,
+    "ready": false,
+    "series": [
+     [
+      "2026-12-21",
+      0.041
+     ]
+    ]
+   }
+  },
+  "days": 2,
+  "min_days": 3
+ },
  "date": "2026-12-21",
  "history_windows": 2,
+ "prob_hist_days": 0,
  "rule": "四条自动下线规则只报警不停频道（auto_apply 由人打开）；样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积；warn_only 频道（tg）只报 warn 不进 breaches/action，照发；auto_apply=true 时停频道由 compute.settings.channel_enabled 读 breaches 生效",
  "star_rates_window": {
   "days": 31,
@@ -36,7 +123,7 @@
    "n": 2,
    "need_n": 3,
    "rule": "clv_neg_windows",
-   "value": 0.0031,
+   "value": 0.0033,
    "verdict": "insufficient_data"
   },
   {
@@ -389,6 +476,6 @@
  "warnings": [],
  "window": [
   "2026-11-22",
-  "2026-12-21"
+  "2026-12-22"
  ]
 }

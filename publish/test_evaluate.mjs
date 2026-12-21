@@ -245,6 +245,34 @@ export default {
        && !/open\([^)]*[\"']w|write_text/.test(calSrc),
        "prob_cal_probe 口径复用 collect()，且自身无任何写文件调用");
 
+    // ④k cal 跨日趋势：ECE 幅度 + cal 方向 → gap 逐日序列（不足 CAL_TREND_DAYS 如实 ready=false）
+    const ct = off.cal_trend;
+    ok(ct && ct.min_days === 3 && ct.days === off.history_windows,
+       "offline.cal_trend 带 min_days=3 且 days 与 history_windows 对齐");
+    const ctChs = Object.entries(ct.channels || {});
+    ok(ctChs.length >= 1 && ctChs.every(([, v]) =>
+         Array.isArray(v.series) && v.series.every((p) => typeof p[0] === "string" && typeof p[1] === "number")
+         && v.n_days === v.series.length && v.ready === (v.n_days >= ct.min_days)
+         && v.gap_first === v.series[0][1] && v.gap_last === v.series[v.series.length - 1][1]),
+       "cal_trend 每频道：series=[date,gap] / n_days=len / ready=n_days>=min_days / first·last 对齐");
+    ok(offSrc.includes('"cal_trend": _cal_trend(hist)') && offSrc.includes("CAL_TREND_DAYS = 3"),
+       "offline 源码：cal_trend 由 history 日档累积（不自造序列）");
+
+    // ④l 概率快照归档：predictions.json 是滚动窗 → 逐日留痕，写一次即终档
+    const phDir = join(ROOT, "evaluate/offline/prob_hist");
+    const phFiles = existsSync(phDir) ? readdirSync(phDir).filter((f) => f.endsWith(".json")) : [];
+    ok(phFiles.length >= 20, "prob_hist 日档已归档 " + phFiles.length + " 天（滚动窗会覆盖，必须逐日留痕）");
+    const phDocs = phFiles.map((f) => JSON.parse(R("evaluate/offline/prob_hist/" + f)));
+    ok(phDocs.every((d) => d.date === String(d.date).slice(0, 10) && Array.isArray(d.rows)
+         && d.rows.every((r) => r.ch && r.fid && typeof r.p === "number" && r.p > 0 && r.p < 1)),
+       "prob_hist 行形状 fid/ch/p∈(0,1)/s/pick/hcp/cn 齐全");
+    ok(phDocs.some((d) => d.rows.some((r) => r.ch === "bd")) && phDocs.some((d) => d.rows.some((r) => r.ch === "hk")),
+       "prob_hist 同时覆盖 hk 与 bd（bd 概率史只从 12 月起，靠归档积累）");
+    ok(offSrc.includes("if f.exists():") && offSrc.includes("历史概率不可变"),
+       "prob_hist 写一次即终档：已存在则 skip（不改历史概率）");
+    ok(calSrc.includes("def archive_pairs") && calSrc.includes('--source') && calSrc.includes("ledger.settle"),
+       "prob_cal_probe 增 --source archive 读 prob_hist，结算仍走 ledger.settle 单一来源");
+
     // 频道唯一开关：channels.yaml::enabled + 自动下线停用（现均开)
     const chYaml = readFileSync(join(ROOT, "config/channels.yaml"), "utf8");
     const nEnabled = (chYaml.match(/^\s+enabled: true$/gm) || []).length;

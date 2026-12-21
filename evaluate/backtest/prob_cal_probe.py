@@ -9,6 +9,9 @@
     python3 -m evaluate.backtest.prob_cal_probe \
         --channels bd,jz,tg,hg --train 2026-08-01:2026-11-15 --test 2026-11-16:2026-12-21
 
+`--source archive` 改读 `evaluate/offline/prob_hist/<date>.json`（当期 prob 快照，
+recompute 算不出的旧日期/新频道唯一来源）；结算仍是 `ledger.settle` 单一来源。
+
 结论口径：温度缩放 T 是**单调变换**，星级排序完全不变，只改 prob 数值
 （→ 影响 edge/EV 口径的绝对值）；T>1 表示模型过自信。拟合不出 T（train
 样本 <100）就如实打印 skip，不外推。
@@ -16,7 +19,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import math
+import sqlite3
 import sys
 
 from evaluate.backtest.calibrate_thresholds import collect
@@ -64,11 +69,43 @@ def _apply(ps, T: float):
     return [(min(max(_sig(_logit(p) / T), 1e-9), 1 - 1e-9), y) for p, y in ps]
 
 
-def probe(channel: str, train_win, test_win) -> dict:
-    """单频道：重算两窗样本 → 拟合 T → 样本外 ECE/gap/logloss 对比。"""
-    tr = collect(channel, *train_win)
-    te = collect(channel, *test_win)
-    res = {"channel": channel, "n_train": len(tr), "n_test": len(te),
+def archive_pairs(channel: str, since: str, until: str):
+    """从 evaluate/offline/prob_hist/ 逐日概率快照取 (prob, hit) 样本。
+
+    predictions.json 是滚动窗、recompute 也只有近月能算（bd 旧日期无赔率），
+    所以「当期 prob 留痕」是长期拟合标的唯一来源；结算仍走 ledger.settle 单一来源。
+    """
+    from evaluate.ledger.ledger import settle, parse_score
+    from evaluate.offline.offline import DB, PROBH
+    con = sqlite3.connect(str(DB))
+    scores = {str(f): sc for f, sc in con.execute(
+        "select fid, score from facts where date>=? and date<=?", (since, until))}
+    con.close()
+    out = []
+    for f in sorted(PROBH.glob("*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        day = str(d.get("date") or f.stem)[:10]
+        if not (since <= day <= until):
+            continue
+        for r in (d.get("rows") or []):
+            if r.get("ch") != channel or r.get("p") is None:
+                continue
+            sc = parse_score(scores.get(str(r.get("fid")), "") or "")
+            if not sc:
+                continue
+            res = settle(channel, {"pick": r.get("pick"), "handicap": r.get("hcp"),
+                                   "pick_cn": r.get("cn")}, sc[0], sc[1])
+            if res in ("hit", "miss"):
+                out.append((float(r["p"]), 1.0 if res == "hit" else 0.0))
+    return out
+
+
+def probe(channel: str, train_win, test_win, source: str = "recompute") -> dict:
+    """单频道：两窗样本 → 拟合 T → 样本外 ECE/gap/logloss 对比。"""
+    fn = archive_pairs if source == "archive" else collect
+    tr = fn(channel, *train_win)
+    te = fn(channel, *test_win)
+    res = {"channel": channel, "source": source, "n_train": len(tr), "n_test": len(te),
            "ece_train": _ece(tr), "ece_test": _ece(te),
            "gap_train": round(_gap(tr), 4) if tr else None,
            "gap_test": round(_gap(te), 4) if te else None}
@@ -96,9 +133,11 @@ def main(argv=None) -> int:
     ap.add_argument("--channels", default="bd,jz,tg,hg")
     ap.add_argument("--train", default="2026-08-01:2026-11-15")
     ap.add_argument("--test", default="2026-11-16:2026-12-21")
+    ap.add_argument("--source", choices=("recompute", "archive"), default="recompute",
+                    help="recompute=collect() 重算（口径同生产，只有近月）；archive=prob_hist 当期快照")
     a = ap.parse_args(argv)
     for ch in [c.strip() for c in a.channels.split(",") if c.strip()]:
-        r = probe(ch, _win(a.train), _win(a.test))
+        r = probe(ch, _win(a.train), _win(a.test), a.source)
         if r["skip"]:
             print(f"{ch} skip {r['skip_reason']} (ece_test={r['ece_test']} gap_test={r['gap_test']})")
         else:

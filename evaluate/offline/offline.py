@@ -39,6 +39,8 @@ OUT = ROOT / "evaluate" / "offline" / "offline.json"
 HIST = ROOT / "evaluate" / "offline" / "history"
 CHS = ("hk", "tg", "hg", "bd", "jz")
 DAILY = ROOT / "evaluate" / "ledger" / "daily"
+PROBH = ROOT / "evaluate" / "offline" / "prob_hist"   # 概率快照归档（predictions.json 是滚动窗，会覆盖）
+CAL_TREND_DAYS = 3   # cal 跨日趋势最少日档数：不足如实 ready=False，不外推
 
 
 def _cfg() -> dict:
@@ -144,6 +146,60 @@ def _hist_load() -> list:
     return rows
 
 
+def _cal_trend(hist) -> dict:
+    """跨日 cal.gap 趋势：ECE 只给幅度、cal 给方向，趋势只能靠 history/ 日档累积。
+
+    日档只写一次，故序列随天数增长；不足 CAL_TREND_DAYS 时 ready=False 如实标出。
+    """
+    series = defaultdict(list)
+    for h in hist:
+        for ch, v in (h.get("cal") or {}).items():
+            if isinstance(v, dict) and v.get("gap") is not None:
+                series[ch].append([h.get("_date"), v["gap"], v.get("bias"), v.get("n")])
+    chans = {}
+    for ch in CHS:
+        pts = sorted(series.get(ch) or [])
+        if not pts:
+            continue
+        gaps = [float(x[1]) for x in pts]
+        chans[ch] = {"n_days": len(pts), "ready": len(pts) >= CAL_TREND_DAYS,
+                     "first": pts[0][0], "last": pts[-1][0],
+                     "gap_first": round(gaps[0], 4), "gap_last": round(gaps[-1], 4),
+                     "delta": round(gaps[-1] - gaps[0], 4),
+                     "mean_gap": round(sum(gaps) / len(gaps), 4),
+                     "series": [[x[0], x[1]] for x in pts]}
+    return {"min_days": CAL_TREND_DAYS, "days": len(hist), "channels": chans}
+
+
+def _archive_probs(pred, today) -> int:
+    """把 predictions.json 里每场每频道的 prob/星级/选向按日落档（写一次即终档）。
+
+    动机：predictions.json 是滚动近期窗口（8~11 月已无记录），bd 这类新频道
+    的历史概率一旦滚掉就永远拟合不出标定，故必须逐日留痕。
+    """
+    PROBH.mkdir(parents=True, exist_ok=True)
+    by_day = defaultdict(list)
+    for r in (pred.get("predictions") or []):
+        d = str(r.get("date") or "")[:10]
+        if not d or d > today:
+            continue
+        for ch, rec in (r.get("channels") or {}).items():
+            if not isinstance(rec, dict) or rec.get("prob") is None:
+                continue
+            by_day[d].append({"fid": r.get("fid"), "ch": ch, "p": rec.get("prob"),
+                              "s": rec.get("star"), "pick": rec.get("pick"),
+                              "hcp": rec.get("handicap"), "cn": rec.get("pick_cn")})
+    wrote = 0
+    for d, rows in sorted(by_day.items()):
+        f = PROBH / f"{d}.json"
+        if f.exists():          # 只写一次：已归档不回改（历史概率不可变）
+            continue
+        f.write_text(json.dumps({"date": d, "rows": rows}, ensure_ascii=False,
+                                sort_keys=True, indent=1), encoding="utf-8")
+        wrote += 1
+    return wrote
+
+
 def _daily_star_rates():
     """③ 专用：★ 分档命中率按 evaluate/ledger/daily/*.json 全量累积（一天一档只写一次、不可变）。
 
@@ -229,6 +285,7 @@ def main(argv=None) -> int:
     HIST.mkdir(parents=True, exist_ok=True)
     (HIST / f"{today}.json").write_text(json.dumps(day, ensure_ascii=False, sort_keys=True, indent=1),
                                         encoding="utf-8")
+    prob_days = _archive_probs(pred, today)
     hist = _hist_load()
 
     verdicts, breaches = [], []
@@ -335,6 +392,8 @@ def main(argv=None) -> int:
                                                "mono_min_n", "mono_min_z", "thr_dispersion_max",
                                                "thr_min_runs")},
         "star_rates_window": cum_meta,
+        "cal_trend": _cal_trend(hist),
+        "prob_hist_days": prob_days,
         "history_windows": len(hist),
         "warmup": warmup,
         "warmup_note": ("窗口不足 %d 档：① CLV 连续负、④ 阈值离散度仍无法判定，"
@@ -355,7 +414,7 @@ def main(argv=None) -> int:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(body, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
     print(json.dumps({"date": today, "windows": len(hist), "breaches": len(breaches),
-                      "action": body["action"]}, ensure_ascii=False))
+                      "prob_hist_wrote": prob_days, "action": body["action"]}, ensure_ascii=False))
     return 0
 
 
