@@ -352,7 +352,7 @@ def star_rule(rules, pred_doc):
         "text": "概率阈值（有序从高到低）：" + "；".join("%s %s" % (c, tbl(c)) for c in CH_ORDER),
         "text_jz": "jz：竞足让球胜平负，整数让球，让平=走盘；对照盘无让球三向只作展示、不入评星",
         "text_floor": "概率地板 p_floor（低于地板不带方向，锁观望）：" + "，".join(
-            "%s %s" % (k, self_v) for k, self_v in sorted(pf.items())),
+            "%s %s" % (k, "不设地板" if self_v is None else self_v) for k, self_v in sorted(pf.items())),
         "text_alt": "修正项（只降不升）：方向分歧 %+d 星；深盘买上盘 %+d 星；深盘 ≥%s 球 → 一律观望（★0）" % (
             int(adj.get("direction_divergence") or 0), int(adj.get("deep_handicap_buy_favorite") or 0),
             adj.get("deep_handicap_watch")),

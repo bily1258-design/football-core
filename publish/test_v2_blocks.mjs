@@ -119,6 +119,8 @@ hk_thr = [float(r[0]) for r in rules["stars"]["hk"]["table"]]
 out["sr_from_config"] = sr["thr"] == hk_thr and str(hk_thr[0]) in sr["text"]
 out["sr_deep_watch"] = "深盘" in sr["text_alt"] and str(rules["adjust"]["deep_handicap_watch"]) in sr["text_alt"]
 out["sr_parlay_min"] = sr["parlay_min"] == int(rules["parlay"]["min_star"])
+# 显示项不得漏 Python None：p_floor 里 jz/tg 无地板 → 必须写成文字，页面上不能出现 "None"
+out["sr_floor_no_none"] = ("None" not in (sr.get("text_floor") or "")) and ("None" not in json.dumps(sr, ensure_ascii=False))
 
 pa = doc["parlay"]
 out["pa_min_star"] = pa["min_star"] == int(rules["parlay"]["min_star"]) and set(pa["ch"]) == {"hk", "tg", "bd", "hg", "jz"}
@@ -185,6 +187,7 @@ export default {
       ["sr_from_config", "star_rule 阈值取自 config/rules.yaml"],
       ["sr_deep_watch", "star_rule 写明深盘≥1.5 一律观望（取自 rules.yaml）"],
       ["sr_parlay_min", "star_rule.parlay_min 取自 rules.yaml"],
+      ["sr_floor_no_none", "star_rule 无 Python None 泄漏（无地板写「不设地板」）"],
       ["pa_min_star", "parlay 五频道齐，min_star 取自 rules.yaml"],
       ["pv_legs", "parlay_view 票面来自 dist/parlay.json by_channel"],
       ["pv_cover", "票面联合覆盖与状态 pend 正确"],
