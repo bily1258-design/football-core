@@ -2,71 +2,71 @@
  "by_channel_star": {
   "bd": {
    "star1": {
-    "hit": 2,
-    "hit_rate": 0.4,
+    "hit": 3,
+    "hit_rate": 0.5,
     "miss": 3,
-    "n": 5,
-    "pending": 1,
+    "n": 6,
+    "pending": 0,
     "push": 0
    },
    "star2": {
-    "hit": 5,
-    "hit_rate": 0.3125,
-    "miss": 11,
-    "n": 16,
-    "pending": 2,
+    "hit": 6,
+    "hit_rate": 0.3333,
+    "miss": 12,
+    "n": 18,
+    "pending": 0,
     "push": 0
    },
    "star3": {
-    "hit": 12,
-    "hit_rate": 0.4444,
+    "hit": 13,
+    "hit_rate": 0.4643,
     "miss": 15,
-    "n": 27,
-    "pending": 1,
+    "n": 28,
+    "pending": 0,
     "push": 0
    },
    "star4": {
-    "hit": 2,
+    "hit": 3,
     "hit_rate": 1.0,
     "miss": 0,
-    "n": 2,
-    "pending": 1,
+    "n": 3,
+    "pending": 0,
     "push": 0
    },
    "star5": {
-    "hit": 3,
-    "hit_rate": 0.6,
+    "hit": 4,
+    "hit_rate": 0.6667,
     "miss": 2,
-    "n": 5,
-    "pending": 1,
+    "n": 6,
+    "pending": 0,
     "push": 0
    }
   },
   "hg": {
    "star1": {
-    "hit": 30,
-    "hit_rate": 0.5882,
-    "miss": 21,
-    "n": 51,
-    "pending": 5,
+    "hit": 33,
+    "hit_rate": 0.5893,
+    "miss": 23,
+    "n": 56,
+    "pending": 0,
     "push": 0
    }
   },
   "hk": {
    "star1": {
-    "hit": 4,
-    "hit_rate": 0.25,
+    "hit": 5,
+    "hit_rate": 0.2941,
     "miss": 12,
-    "n": 16,
-    "pending": 1,
+    "n": 17,
+    "pending": 0,
     "push": 0
    },
    "star2": {
-    "hit": 10,
-    "hit_rate": 0.4762,
+    "hit": 14,
+    "hit_rate": 0.56,
     "miss": 11,
-    "n": 21,
-    "pending": 4,
+    "n": 25,
+    "pending": 0,
     "push": 0
    },
    "star3": {
@@ -97,10 +97,10 @@
   "jz": {
    "star1": {
     "hit": 6,
-    "hit_rate": 0.6,
-    "miss": 4,
-    "n": 10,
-    "pending": 2,
+    "hit_rate": 0.5,
+    "miss": 6,
+    "n": 12,
+    "pending": 0,
     "push": 0
    },
    "star2": {
@@ -113,52 +113,52 @@
    },
    "star4": {
     "hit": 2,
-    "hit_rate": 1.0,
-    "miss": 0,
-    "n": 2,
-    "pending": 1,
+    "hit_rate": 0.6667,
+    "miss": 1,
+    "n": 3,
+    "pending": 0,
     "push": 0
    },
    "star5": {
-    "hit": 0,
-    "hit_rate": null,
+    "hit": 1,
+    "hit_rate": 1.0,
     "miss": 0,
-    "n": 0,
-    "pending": 1,
+    "n": 1,
+    "pending": 0,
     "push": 0
    }
   },
   "tg": {
    "star1": {
-    "hit": 17,
-    "hit_rate": 0.68,
+    "hit": 19,
+    "hit_rate": 0.7037,
     "miss": 8,
-    "n": 25,
-    "pending": 2,
+    "n": 27,
+    "pending": 0,
     "push": 0
    },
    "star2": {
-    "hit": 12,
-    "hit_rate": 0.5455,
+    "hit": 14,
+    "hit_rate": 0.5833,
     "miss": 10,
-    "n": 22,
-    "pending": 2,
+    "n": 24,
+    "pending": 0,
     "push": 0
    },
    "star3": {
     "hit": 1,
-    "hit_rate": 0.1667,
-    "miss": 5,
-    "n": 6,
-    "pending": 1,
+    "hit_rate": 0.1429,
+    "miss": 6,
+    "n": 7,
+    "pending": 0,
     "push": 0
    },
    "star4": {
-    "hit": 8,
-    "hit_rate": 0.8889,
+    "hit": 9,
+    "hit_rate": 0.9,
     "miss": 1,
-    "n": 9,
-    "pending": 1,
+    "n": 10,
+    "pending": 0,
     "push": 0
    },
    "star5": {
@@ -172,19 +172,19 @@
   }
  },
  "date": "2026-12-20",
- "final": false,
- "pending": 26,
+ "final": true,
+ "pending": 0,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
  "rule_version": "3.42.0",
- "settled": 244,
+ "settled": 270,
  "watermark": {
-  "built_at": "2026-12-21 09:30:40",
+  "built_at": "2026-12-21 11:48:16",
   "dates": [
    "2026-12-21",
    "2026-12-22"
   ],
   "scope": "rebuilt_dates",
   "source": "net",
-  "total_matches": 89
+  "total_matches": 15
  }
 }

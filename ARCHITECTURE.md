@@ -2,7 +2,7 @@
 
 一条链：`ingest → compute → publish`，`evaluate` 旁路只读。
 
-evaluate 旁路调度（与生产链物理隔离）：`~/.hermes/scripts/fc_eval.sh`（Hermes cron `60ad050dc3bc` 每日 18:10，生产链 13:20/17:20 之后）= ledger 日档 → offline 规则判定 → shadow 影子双跑日档 → xg_proxy xG 代理对照，各约 0~4s，日志 `~/fc_eval.log`、静默不推送。`clv_close` 不在此列——已由 `fc_clv_watch.sh`（每 20 分钟 `7,27,47`）调度，单点不双跑。该脚本只读：不改生产配置、不出单、不改判定。
+evaluate 旁路调度（与生产链物理隔离）：`~/.hermes/scripts/fc_eval.sh`（Hermes cron `60ad050dc3bc` 每日 18:10，生产链 13:20/17:20 之后）= ledger 日档 → backtest 阈值标定日档（calibrate_thresholds --archive-daily，约 4 分钟：三频道各跑一遍生产 predict_fact）→ offline 规则判定 → shadow 影子双跑日档 → xg_proxy xG 代理对照，除标定外各约 0~4s，日志 `~/fc_eval.log`、静默不推送。`clv_close` 不在此列——已由 `fc_clv_watch.sh`（每 20 分钟 `7,27,47`）调度，单点不双跑。该脚本只读：不改生产配置、不出单、不改判定。
 
 本文件是**可照着改**的规范：字段、续跑语义、口径现值、下线清单、验收门槛。
 
@@ -33,7 +33,7 @@ football-core/
 ├── config/                 ✅ lambda.yaml(v2.0.0) / rules.yaml(v3.40.0) / channels.yaml(v1.0.1)（带 version + sha256）
 ├── publish/                ✅ gen_real.py(--check) / gen_v2.py(v2 同构导出) / gen_pages.py + deploy_pages.py(Pages 出口, 前端静态资源在 assets/) / run_tests.mjs / test_{engine_parity,math,config,sources,hkjc,beidan,livedetail,publish,evaluate,zqdc,livedetail,thresholds,v2,wc500,jcpage,lgbm,pages}.mjs（16 文件 1581 项）/ gen_baseline.py / baseline/frozen.json
 ├── evaluate/
-│   ├── backtest/           ✅ calibration / fit_temperature / calibrate_thresholds
+│   ├── backtest/           ✅ calibration / fit_temperature / calibrate_thresholds（+ `--archive-daily` → daily/<date>.json 当日标定快照，一天一档只写一次；offline 规则④「cuts 跨窗极差」的数据源）
 │   ├── ledger/ clv_close/ clv_snapshot/   ✅ ledger.py / clv_close.py / clv_snapshot.py
 │   └── shadow/             ✅ shadow_eval.py（只读，report.json 带 auto_apply: false）
 ├── run_pipeline.py         ✅ 三阶段调度器（flock + stage_done + anomalies）

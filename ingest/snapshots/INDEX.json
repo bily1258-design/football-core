@@ -1739,32 +1739,32 @@
   },
   "2026-12-21": {
    "file": "matches_20261221.json",
-   "sha256": "ad9d384f54e641675f14a00b085597912baf56bd59ae8d5dc59d5b53ca332ba7",
+   "sha256": "7445533223409b22e075a14525b19d4871b3a617aa0fd3d27b26608bb687b699",
    "n": 33,
    "watermark": {
     "source": "net",
-    "built_at": "2026-12-21 09:30:40",
+    "built_at": "2026-12-21 11:48:16",
     "dates": [
      "2026-12-21",
      "2026-12-22"
     ],
-    "total_matches": 89,
+    "total_matches": 15,
     "scope": "rebuilt_dates"
    },
    "written_at": "2026-12-18 23:06:06"
   },
   "2026-12-22": {
    "file": "matches_20261222.json",
-   "sha256": "e4623929d96948fa9ec80f65c28636b04b485bd0e5e144f4877ccabf079a6c3f",
-   "n": 3,
+   "sha256": "83f73e1dc782cffeb1ca7ded2f712cdd281745276a36cb43540b8c5db46e068d",
+   "n": 7,
    "watermark": {
     "source": "net",
-    "built_at": "2026-12-21 09:30:40",
+    "built_at": "2026-12-21 11:48:16",
     "dates": [
      "2026-12-21",
      "2026-12-22"
     ],
-    "total_matches": 89,
+    "total_matches": 15,
     "scope": "rebuilt_dates"
    },
    "written_at": "2026-12-19 11:13:36"
@@ -3680,6 +3680,16 @@
    "date": "2026-12-22",
    "sha256": "5fdb44c3e0fe132abeb103dc671dfcd4900355884ea3e20fd8257c7359740a14",
    "at": "2026-12-21 09:30:55"
+  },
+  {
+   "date": "2026-12-21",
+   "sha256": "ad9d384f54e641675f14a00b085597912baf56bd59ae8d5dc59d5b53ca332ba7",
+   "at": "2026-12-21 11:48:37"
+  },
+  {
+   "date": "2026-12-22",
+   "sha256": "e4623929d96948fa9ec80f65c28636b04b485bd0e5e144f4877ccabf079a6c3f",
+   "at": "2026-12-21 11:48:37"
   }
  ]
 }

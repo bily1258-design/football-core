@@ -257,6 +257,33 @@ export default {
       ok(/clv_close`? 不在此列/.test(arch), "clv_close 不由 fc_eval 双跑（单点在 fc_clv_watch.sh）");
     }
 
+    // ④h backtest 阈值标定按日归档（唯一曾未日档化的模块；offline 规则④ 的 cuts 数据源）
+    {
+      const bdir = join(ROOT, "evaluate/backtest/daily");
+      ok(existsSync(bdir), "backtest 阈值标定有 daily/ 日档目录");
+      const files = existsSync(bdir) ? readdirSync(bdir).filter((f) => f.endsWith(".json")).sort() : [];
+      ok(files.length >= 1, "backtest 日档 ≥1 档 (" + files.length + ")");
+      const docs = files.map((f) => J("evaluate/backtest/daily/" + f));
+      ok(docs.every((d) => d.kind === "snapshot" && d.final === true && d.auto_apply === false),
+         "backtest 日档 = kind snapshot / final / auto_apply:false（只出建议不改 config）");
+      ok(docs.every((d, i) => d.date === files[i].replace(".json", "")),
+         "backtest 日档 date == 文件名（一天一档）");
+      ok(docs.every((d) => d.rule && /只读/.test(d.rule)), "backtest 日档标注只读");
+      ok(docs.every((d) => Object.keys(d.channels || {}).every((ch) => {
+           const c = d.channels[ch];
+           return c.cuts === null ? c.levels.length === 0 : (Array.isArray(c.cuts) && c.cuts.length === 4);
+         })), "backtest 日档每频道：cuts 恰 4 个切点，或空样本时 cuts:null ∧ levels:[]（不编造切点）");
+      ok(docs.every((d) => d.since && d.until && d.until === d.date),
+         "backtest 日档 --until 等于归档日（快照窗口自洽）");
+      const offSrc = R("evaluate/offline/offline.py");
+      ok(offSrc.indexOf("BT_DAILY.glob") > 0
+         && offSrc.indexOf("BT_DAILY.glob") < offSrc.indexOf('REPORTS.glob("thresholds_'),
+         "offline _cuts 先读 backtest 日档，thresholds_*.json 仅兜底");
+      const arch2 = R("ARCHITECTURE.md");
+      ok(arch2.includes("backtest") && arch2.includes("--archive-daily"),
+         "ARCHITECTURE 写明 backtest 阈值标定日档(--archive-daily)");
+    }
+
     // ⑤ 影子只读源码不得 import 生产写端
     const srcAll = mods.map((m) => readFileSync(m, "utf8")).join("\n");
     ok(!/from\s+publish|import\s+publish/.test(srcAll), "evaluate 不 import publish（旁路隔离）");

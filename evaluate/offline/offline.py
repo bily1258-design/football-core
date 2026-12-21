@@ -34,6 +34,7 @@ PRED = ROOT / "dist" / "predictions.json"
 DB = ROOT / "ingest" / "football.db"
 CLV = ROOT / "evaluate" / "clv_close" / "clv_close.json"
 REPORTS = ROOT / "evaluate" / "backtest" / "reports"
+BT_DAILY = ROOT / "evaluate" / "backtest" / "daily"
 OUT = ROOT / "evaluate" / "offline" / "offline.json"
 HIST = ROOT / "evaluate" / "offline" / "history"
 CHS = ("hk", "tg", "hg", "bd", "jz")
@@ -92,8 +93,20 @@ def _window(pred_doc, since, scores):
 
 
 def _cuts():
-    """thresholds_*/thresholds_*.json 里的 cuts；单报告即一档。"""
+    """最新一档 cuts：优先 backtest 日档（daily/<date>.json，按日期取最新）；
+    没有日档才回落 thresholds_*.json（那份每次运行覆盖同一文件，跨窗恒 1 档）。
+    规则④ 要的「跨窗极差」来自 offline/history 里逐日快照的 cuts。"""
     out = {}
+    for f in sorted(BT_DAILY.glob("*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for ch, v in (d.get("channels") or {}).items():
+            if isinstance(v.get("cuts"), list) and v["cuts"]:
+                out[ch] = [float(c) for c in v["cuts"]]
+    if out:
+        return out
     for f in sorted(REPORTS.glob("thresholds_*.json")):
         try:
             d = json.loads(f.read_text(encoding="utf-8"))

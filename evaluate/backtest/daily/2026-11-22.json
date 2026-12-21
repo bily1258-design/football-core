@@ -1,0 +1,150 @@
+{
+ "date": "2026-11-22",
+ "kind": "snapshot",
+ "generated_at": "2026-12-21 11:48:00",
+ "since": "2026-10-24",
+ "until": "2026-11-22",
+ "search": false,
+ "final": true,
+ "auto_apply": false,
+ "rule": "只读：当日阈值标定快照（一天一档只写一次），只出建议不改 config；offline 规则④ 拿各日日档算 cuts 跨窗极差",
+ "channels": {
+  "hk": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.6827,
+     "n": 171,
+     "hit_rate": 0.8363
+    },
+    {
+     "star": 4,
+     "thr": 0.5914,
+     "n": 269,
+     "hit_rate": 0.7286
+    },
+    {
+     "star": 3,
+     "thr": 0.5591,
+     "n": 170,
+     "hit_rate": 0.5824
+    },
+    {
+     "star": 2,
+     "thr": 0.4424,
+     "n": 830,
+     "hit_rate": 0.5325
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 999,
+     "hit_rate": 0.4324
+    }
+   ],
+   "cuts": [
+    0.6827,
+    0.5914,
+    0.5591,
+    0.4424
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": [
+     1,
+     2,
+     4
+    ]
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 2439,
+   "cal_t": 1.5,
+   "channel": "hk",
+   "since": "2026-10-24",
+   "until": "2026-11-22"
+  },
+  "tg": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.7123,
+     "n": 147,
+     "hit_rate": 0.6122
+    },
+    {
+     "star": 4,
+     "thr": 0.6891,
+     "n": 244,
+     "hit_rate": 0.6967
+    },
+    {
+     "star": 3,
+     "thr": 0.6699,
+     "n": 296,
+     "hit_rate": 0.6689
+    },
+    {
+     "star": 2,
+     "thr": 0.6392,
+     "n": 736,
+     "hit_rate": 0.5815
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 1016,
+     "hit_rate": 0.5876
+    }
+   ],
+   "cuts": [
+    0.7123,
+    0.6891,
+    0.6699,
+    0.6392
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": false,
+    "fails": [
+     "★1(0.5876) 未低于 ★2(0.5815)"
+    ],
+    "assessed": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 2439,
+   "cal_t": 1.2,
+   "channel": "tg",
+   "since": "2026-10-24",
+   "until": "2026-11-22"
+  },
+  "hg": {
+   "levels": [],
+   "cuts": null,
+   "method": "quantile",
+   "min_n": 200,
+   "auto_apply": false,
+   "monotone": {
+    "ok": false,
+    "assessed": [],
+    "fails": [
+     "窗口内无已结算样本"
+    ]
+   },
+   "suggestion": "样本不足：不出切点建议",
+   "n": 0,
+   "cal_t": 4.0,
+   "channel": "hg",
+   "since": "2026-10-24",
+   "until": "2026-11-22"
+  }
+ }
+}

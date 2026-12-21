@@ -2,6 +2,10 @@
 
 流程：温度校准（config.cal_t）后的概率 → 取分位数 → 得到 4 个切点 → 校验分档实测命中率单调。
 只输出建议阈值（写 reports/thresholds_<channel>.json），改 config 由人确认。
+
+`--archive-daily` 另写 evaluate/backtest/daily/<date>.json：一天一档、只写一次的「当日标定快照」
+（kind=snapshot）。它是 offline 规则④「阈值跨窗极差」的数据源——thresholds_<ch>.json 每次运行
+都覆盖同一文件，跨窗只剩 1 档，规则④永远 insufficient_data。
 """
 from __future__ import annotations
 
@@ -15,6 +19,7 @@ from compute.settings import CFG
 from ingest import db as dbmod
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+DAILY = ROOT / "evaluate" / "backtest" / "daily"
 
 SHARES = {"hk": (0.07, 0.11, 0.07, 0.34), "tg": (0.06, 0.10, 0.12, 0.30), "hg": (0.07, 0.11, 0.12, 0.30)}
 
@@ -152,6 +157,10 @@ def thresholds(rows, shares, min_n=MIN_N):
     """分位切点 + 单调校验。撞点上向更小取值步进，保证切点严格递减。"""
     rows = sorted(rows, key=lambda x: x[0])
     n = len(rows)
+    if not n:   # 空样本：如实不出切点（原来会 IndexError 炸掉整条每日归档）
+        return {"levels": [], "cuts": None, "method": "quantile", "min_n": min_n, "auto_apply": False,
+                "monotone": {"ok": False, "assessed": [], "fails": ["窗口内无已结算样本"]},
+                "suggestion": "样本不足：不出切点建议"}
     dist_desc = sorted({p for p, _ in rows}, reverse=True)
     cuts, acc, prev = [], 0.0, None
     for sh in shares:
@@ -175,6 +184,10 @@ def search_cuts(rows, min_n=MIN_N, n_cand=24):
     from bisect import bisect_left, bisect_right
     from itertools import combinations
     rows = sorted(rows, key=lambda x: x[0])
+    if not rows:   # 空样本：不出切点（search 分支同样要保底）
+        return {"levels": [], "cuts": None, "method": "search", "min_n": min_n, "auto_apply": False,
+                "monotone": {"ok": False, "assessed": [], "fails": ["窗口内无已结算样本"]},
+                "suggestion": "样本不足：不出切点建议"}
     vals, pn, ph = _cum(rows)
     n = len(rows)
     cand = [v for v in vals
@@ -210,6 +223,10 @@ def main(argv=None):
     ap.add_argument("--until", default="2026-12-17")
     ap.add_argument("--channels", default="hk,tg,hg")
     ap.add_argument("--search", action="store_true", help="网格搜索严格单调切点（撞点场景）")
+    ap.add_argument("--date", default=None, help="归档日（默认运行日）——只决定日档文件名")
+    ap.add_argument("--archive-daily", action="store_true",
+                    help="写 evaluate/backtest/daily/<date>.json（一天一档、只写一次，offline 规则④ 数据源）")
+    ap.add_argument("--rebuild-daily", action="store_true", help="覆盖已有日档")
     a = ap.parse_args(argv)
     out = {}
     for ch in a.channels.split(","):
@@ -222,6 +239,23 @@ def main(argv=None):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(res, ensure_ascii=False, indent=1))
         print(ch, json.dumps(res, ensure_ascii=False))
+
+    if a.archive_daily:
+        import time as _t
+        d = a.date or _t.strftime("%Y-%m-%d")
+        p = DAILY / f"{d}.json"
+        if p.exists() and not a.rebuild_daily:
+            print("daily", p.name, "exists -> skip（只写一次）")
+        else:
+            DAILY.mkdir(parents=True, exist_ok=True)
+            doc = {"date": d, "kind": "snapshot", "generated_at": _t.strftime("%Y-%m-%d %H:%M:%S"),
+                   "since": a.since, "until": a.until, "search": bool(a.search), "final": True,
+                   "auto_apply": False,
+                   "rule": "只读：当日阈值标定快照（一天一档只写一次），只出建议不改 config；"
+                           "offline 规则④ 拿各日日档算 cuts 跨窗极差",
+                   "channels": out}
+            p.write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+            print("daily", p.name, "written")
     return 0
 
 

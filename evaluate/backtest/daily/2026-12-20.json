@@ -1,0 +1,184 @@
+{
+ "date": "2026-12-20",
+ "kind": "snapshot",
+ "generated_at": "2026-12-21 10:53:44",
+ "since": "2026-11-21",
+ "until": "2026-12-20",
+ "search": false,
+ "final": true,
+ "auto_apply": false,
+ "rule": "只读：当日阈值标定快照（一天一档只写一次），只出建议不改 config；offline 规则④ 拿各日日档算 cuts 跨窗极差",
+ "channels": {
+  "hk": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.6767,
+     "n": 144,
+     "hit_rate": 0.8472
+    },
+    {
+     "star": 4,
+     "thr": 0.5817,
+     "n": 225,
+     "hit_rate": 0.6489
+    },
+    {
+     "star": 3,
+     "thr": 0.5488,
+     "n": 144,
+     "hit_rate": 0.5764
+    },
+    {
+     "star": 2,
+     "thr": 0.4419,
+     "n": 696,
+     "hit_rate": 0.5187
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 839,
+     "hit_rate": 0.3802
+    }
+   ],
+   "cuts": [
+    0.6767,
+    0.5817,
+    0.5488,
+    0.4419
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": [
+     1,
+     2,
+     4
+    ]
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 2048,
+   "cal_t": 1.5,
+   "channel": "hk",
+   "since": "2026-11-21",
+   "until": "2026-12-20"
+  },
+  "tg": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.7106,
+     "n": 123,
+     "hit_rate": 0.6179
+    },
+    {
+     "star": 4,
+     "thr": 0.6886,
+     "n": 205,
+     "hit_rate": 0.6098
+    },
+    {
+     "star": 3,
+     "thr": 0.6699,
+     "n": 268,
+     "hit_rate": 0.6194
+    },
+    {
+     "star": 2,
+     "thr": 0.6398,
+     "n": 596,
+     "hit_rate": 0.5621
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 856,
+     "hit_rate": 0.6157
+    }
+   ],
+   "cuts": [
+    0.7106,
+    0.6886,
+    0.6699,
+    0.6398
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": false,
+    "fails": [
+     "★1(0.6157) 未低于 ★2(0.5621)",
+     "★3(0.6194) 未低于 ★4(0.6098)"
+    ],
+    "assessed": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 2048,
+   "cal_t": 1.2,
+   "channel": "tg",
+   "since": "2026-11-21",
+   "until": "2026-12-20"
+  },
+  "hg": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.5532,
+     "n": 8,
+     "hit_rate": 0.375
+    },
+    {
+     "star": 4,
+     "thr": 0.5367,
+     "n": 12,
+     "hit_rate": 0.5833
+    },
+    {
+     "star": 3,
+     "thr": 0.5285,
+     "n": 12,
+     "hit_rate": 0.4167
+    },
+    {
+     "star": 2,
+     "thr": 0.5125,
+     "n": 33,
+     "hit_rate": 0.697
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 41,
+     "hit_rate": 0.439
+    }
+   ],
+   "cuts": [
+    0.5532,
+    0.5367,
+    0.5285,
+    0.5125
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": []
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 106,
+   "cal_t": 4.0,
+   "channel": "hg",
+   "since": "2026-11-21",
+   "until": "2026-12-20"
+  }
+ }
+}
