@@ -294,6 +294,14 @@ export default {
       const btSrc = R("evaluate/backtest/calibrate_thresholds.py");
       ok(btSrc.includes('res["cross_check"]') && btSrc.includes("样本量均分≠概率区分度"),
          "calibrate_thresholds 源码：分位不单调 → 自动 search_cuts 交叉验证");
+      // 搜索解必须有最小命中间距下限：无下限时噪声也能凑出「严格递增」(tg 11-22 搜出 min_gap=0.0145)
+      ok(btSrc.includes("SEARCH_MIN_GAP") && btSrc.includes("判为噪声拟合"),
+         "网格搜索带 min_gap 下限（低于下限判噪声拟合、报无解）");
+      ok(docs.every((d) => Object.values(d.channels || {}).every((c) => {
+           const cc = c.cross_check;
+           if (!cc || cc.cuts === null) return true;
+           return typeof cc.min_gap === "number" && cc.min_gap >= 0.02;
+         })), "日档 cross_check 有解时 min_gap ≥ 0.02（不落噪声切点）");
     }
 
     // ⑤ 影子只读源码不得 import 生产写端

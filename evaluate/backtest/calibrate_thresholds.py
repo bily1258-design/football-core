@@ -105,6 +105,7 @@ def collect(channel, since, until):
 
 
 MIN_N = 200   # 每档最小样本：低于此不参与单调判定，也防切点塌进取值撞点
+SEARCH_MIN_GAP = 0.02   # 网格搜索解的相邻档最小命中间距下限：低于此视为噪声拟合（n≈2000 时 se≈1.6pp）
 
 
 def _cum(rows):
@@ -177,10 +178,12 @@ def thresholds(rows, shares, min_n=MIN_N):
             "monotone": monotone(lv, min_n), "min_n": min_n, "auto_apply": False}
 
 
-def search_cuts(rows, min_n=MIN_N, n_cand=24):
+def search_cuts(rows, min_n=MIN_N, n_cand=24, min_gap=SEARCH_MIN_GAP):
     """分位数法在取值撞点上会塌缩（多档阈值落到同一取值、★ 失去区分度）→
-    改在候选取值上网格搜索：要求每档 ≥ min_n 且 ★1→★5 命中率严格递增，
-    取「相邻档最小命中间距」最大的一组；找不到就如实报 monotone=false。"""
+    改在候选取值上网格搜索：要求每档 ≥ min_n 且 ★1→★5 命中率严格递增、
+    **相邻档最小命中间距 ≥ min_gap**，取间距最大的一组。
+    没有 min_gap 下限时，噪声也能凑出「严格递增」（tg 30 天窗搜出 min_gap=0.0145，
+    n≈2400 时标准误 ~1.6pp → 纯拟合）；不足下限一律按无解如实报，不报噪声切点。"""
     from bisect import bisect_left, bisect_right
     from itertools import combinations
     rows = sorted(rows, key=lambda x: x[0])
@@ -195,7 +198,7 @@ def search_cuts(rows, min_n=MIN_N, n_cand=24):
     if len(cand) > n_cand:
         step = (len(cand) - 1) / (n_cand - 1)
         cand = sorted({cand[int(round(i * step))] for i in range(n_cand)})
-    best, fails = None, 0
+    best, fails, thin, thin_max = None, 0, 0, None
     for c2, c3, c4, c5 in combinations(cand, 4):
         lv = _levels(vals, pn, ph, (c5, c4, c3, c2))
         if min(x["n"] for x in lv) < min_n:
@@ -205,12 +208,18 @@ def search_cuts(rows, min_n=MIN_N, n_cand=24):
             fails += 1
             continue
         gap = min(b - a for a, b in zip(seq, seq[1:]))
+        if gap < min_gap:      # 单调但间距薄到噪声级 → 不算解（只记薄档最大值留痕）
+            thin += 1
+            thin_max = gap if thin_max is None else max(thin_max, gap)
+            continue
         if best is None or gap > best[0]:
             best = (gap, (c5, c4, c3, c2), lv)
     if best is None:
-        return {"levels": [], "cuts": None, "method": "search", "min_n": min_n, "auto_apply": False,
-                "monotone": {"ok": False, "assessed": [],
-                             "fails": ["未找到严格单调且每档 ≥ %d 的切点（%d 组候选被判不单调）" % (min_n, fails)]},
+        f = ["未找到严格单调且每档 ≥ %d 的切点（%d 组候选被判不单调" % (min_n, fails)]
+        f[0] += ("，%d 组单调但最小间距 < %.3f 判为噪声拟合）" % (thin, min_gap)) if thin else "）"
+        return {"levels": [], "cuts": None, "method": "search", "min_n": min_n, "min_gap_max": min_gap,
+                "thin_gap_max": None if thin_max is None else round(thin_max, 4),
+                "auto_apply": False, "monotone": {"ok": False, "assessed": [], "fails": f},
                 "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config"}
     gap, cuts, lv = best
     return {"levels": lv, "cuts": [round(c, 4) for c in cuts], "method": "search", "min_n": min_n,
@@ -240,7 +249,8 @@ def main(argv=None):
                 # 自动交叉验证：网格搜索能否给出严格单调且每档 ≥min_n 的切点。两套建议并列留痕，仍只出建议。
                 alt = search_cuts(rows)
                 res["cross_check"] = {k: alt.get(k) for k in
-                                      ("method", "cuts", "levels", "monotone", "min_gap", "suggestion")}
+                                      ("method", "cuts", "levels", "monotone", "min_gap", "thin_gap_max",
+                                       "suggestion")}
                 res["suggestion"] = alt.get("suggestion") or (
                     "分位法切点不单调（样本量均分≠概率区分度）；网格搜索建议 cuts=%s（min_gap=%s），人工确认后再改 config"
                     % (alt.get("cuts"), alt.get("min_gap")))

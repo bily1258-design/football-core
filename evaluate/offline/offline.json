@@ -36,7 +36,7 @@
    "n": 2,
    "need_n": 3,
    "rule": "clv_neg_windows",
-   "value": 0.0029,
+   "value": 0.003,
    "verdict": "insufficient_data"
   },
   {
