@@ -22,6 +22,7 @@ import json
 import sqlite3
 import sys
 from collections import defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +41,8 @@ HIST = ROOT / "evaluate" / "offline" / "history"
 CHS = ("hk", "tg", "hg", "bd", "jz")
 DAILY = ROOT / "evaluate" / "ledger" / "daily"
 PROBH = ROOT / "evaluate" / "offline" / "prob_hist"   # 概率快照归档（predictions.json 是滚动窗，会覆盖）
+PROBH_MONTH = PROBH / "monthly"      # 旧日档按月合并（派生汇总，防日档无限增长）
+PROB_KEEP_DAYS = 45                  # 保留近 N 天日档，更早并进月度档
 CAL_TREND_DAYS = 3   # cal 跨日趋势最少日档数：不足如实 ready=False，不外推
 
 
@@ -200,6 +203,58 @@ def _archive_probs(pred, today) -> int:
     return wrote
 
 
+def _probs_days() -> list:
+    """已归档的日期清单（日档 + 月度档内的天），供计数与断言用。"""
+    days = {f.stem[:10] for f in PROBH.glob("*.json")} if PROBH.exists() else set()
+    if PROBH_MONTH.exists():
+        for mf in sorted(PROBH_MONTH.glob("*.json")):
+            try:
+                days |= set((json.loads(mf.read_text(encoding="utf-8")).get("days") or {}).keys())
+            except (OSError, ValueError):
+                continue
+    return sorted(days)
+
+
+def _compact_probs(today: str, keep_days: int = PROB_KEEP_DAYS) -> dict:
+    """旧日档按月合并成派生档，防 prob_hist 日档无限增长（幂等，可重放）。
+
+    日档是事实、月度档是派生：只在「日档早于 keep_days」时并入月度档再删日档；
+    月度档按 (date, rows) 覆盖式合并、sort_keys 稳定，重跑结果一致。
+    """
+    try:
+        cutoff = (date.fromisoformat(today) - timedelta(days=keep_days)).isoformat()
+    except ValueError:
+        return {"months": 0, "days": 0, "removed": 0}
+    merged, olds = {}, []
+    for f in sorted(PROBH.glob("*.json")):
+        d = f.stem[:10]
+        if d > cutoff:
+            continue
+        try:
+            rows = json.loads(f.read_text(encoding="utf-8")).get("rows") or []
+        except (OSError, ValueError):
+            continue
+        merged.setdefault(d[:7], {})[d] = rows
+        olds.append(f)
+    if not merged:
+        return {"months": 0, "days": 0, "removed": 0}
+    PROBH_MONTH.mkdir(parents=True, exist_ok=True)
+    for month, dd in sorted(merged.items()):
+        mf = PROBH_MONTH / ("%s.json" % month)
+        cur = {}
+        if mf.exists():
+            try:
+                cur = dict(json.loads(mf.read_text(encoding="utf-8")).get("days") or {})
+            except (OSError, ValueError):
+                cur = {}
+        cur.update(dd)
+        mf.write_text(json.dumps({"month": month, "days": cur}, ensure_ascii=False,
+                                 sort_keys=True, indent=1), encoding="utf-8")
+    for f in olds:
+        f.unlink()
+    return {"months": len(merged), "days": len(olds), "removed": len(olds)}
+
+
 def _daily_star_rates():
     """③ 专用：★ 分档命中率按 evaluate/ledger/daily/*.json 全量累积（一天一档只写一次、不可变）。
 
@@ -285,7 +340,9 @@ def main(argv=None) -> int:
     HIST.mkdir(parents=True, exist_ok=True)
     (HIST / f"{today}.json").write_text(json.dumps(day, ensure_ascii=False, sort_keys=True, indent=1),
                                         encoding="utf-8")
-    prob_days = _archive_probs(pred, today)
+    prob_wrote = _archive_probs(pred, today)
+    prob_comp = _compact_probs(today)
+    prob_days = len(_probs_days())
     hist = _hist_load()
 
     verdicts, breaches = [], []
@@ -394,6 +451,8 @@ def main(argv=None) -> int:
         "star_rates_window": cum_meta,
         "cal_trend": _cal_trend(hist),
         "prob_hist_days": prob_days,
+        "prob_hist_wrote": prob_wrote,
+        "prob_hist_compacted": prob_comp,
         "history_windows": len(hist),
         "warmup": warmup,
         "warmup_note": ("窗口不足 %d 档：① CLV 连续负、④ 阈值离散度仍无法判定，"
@@ -414,7 +473,9 @@ def main(argv=None) -> int:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(body, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
     print(json.dumps({"date": today, "windows": len(hist), "breaches": len(breaches),
-                      "prob_hist_wrote": prob_days, "action": body["action"]}, ensure_ascii=False))
+                      "prob_days": prob_days, "wrote": prob_wrote,
+                      "compacted": prob_comp["days"],
+                      "action": body["action"]}, ensure_ascii=False))
     return 0
 
 

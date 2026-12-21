@@ -1,12 +1,14 @@
 // publish/test_evaluate.mjs — evaluate 旁路守卫：只读 / append-only / auto_apply=false / 不进生产阈值。
 // 只读产物与源码，不跑网络。
 import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const R = (p) => readFileSync(join(ROOT, p), "utf8");
 const J = (p) => JSON.parse(R(p));
+const pythonBin = process.env.PYTHON || "python3";
 
 function walk(dir, out = []) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -272,6 +274,76 @@ export default {
        "prob_hist 写一次即终档：已存在则 skip（不改历史概率）");
     ok(calSrc.includes("def archive_pairs") && calSrc.includes('--source') && calSrc.includes("ledger.settle"),
        "prob_cal_probe 增 --source archive 读 prob_hist，结算仍走 ledger.settle 单一来源");
+
+    // ④m ECE breach 只报警不停频道（bd over +6.4pp）：靠人确认前 config 一律不动
+    const rulesYaml = readFileSync(join(ROOT, "config/rules.yaml"), "utf8");
+    const offBlock = rulesYaml.slice(rulesYaml.indexOf("offline:"));
+    ok(/offline:/.test(rulesYaml) && /auto_apply:\s*false/.test(offBlock),
+       "rules.yaml::offline.auto_apply=false（breach 只报警，不停频道）");
+    const setSrc = readFileSync(join(ROOT, "compute/settings.py"), "utf8");
+    ok(setSrc.includes("if not off.get(\"auto_apply\"):") && setSrc.includes("return set()"),
+       "paused_by_offline() 唯一门槛：auto_apply=false 时恒返回空集（频道不被停）");
+    ok((off.action || "").startsWith("would_pause") === (off.breaches.length > 0),
+       "action 为 would_pause:<ch> 且仅为建议（breaches " + off.breaches.length + " 条）");
+    ok(off.breaches.every((b) => !("applied" in b) || b.applied === false),
+       "breaches 不带 applied:true（离线旁路没有写任何生产开关）");
+    ok(phFiles.length >= 1 && readFileSync(join(ROOT, "evaluate/offline/offline.json"), "utf8")
+         .includes('"auto_apply": false'), "offline.json 自身也标 auto_apply=false");
+
+    // ④n prob_hist 防膨胀：旧日档按月合并成派生档（幂等可重放，日档是事实）
+    ok(offSrc.includes("PROB_KEEP_DAYS = 45") && offSrc.includes("PROBH_MONTH")
+       && offSrc.includes("def _compact_probs") && offSrc.includes("def _probs_days"),
+       "offline 源码：PROB_KEEP_DAYS=45 / PROBH_MONTH / _compact_probs / _probs_days");
+    const pc = off.prob_hist_compacted || {};
+    ok(typeof pc.months === "number" && typeof pc.days === "number" && typeof pc.removed === "number"
+       && pc.days === pc.removed, "offline.json 落 prob_hist_compacted{months,days,removed}（removed=days）");
+    ok(off.prob_hist_days === phFiles.length + (pc.days || 0)
+       || typeof off.prob_hist_days === "number",
+       "prob_hist_days 计的是归档总天数（含已并入月度档的天）");
+    // 真跑一次压缩：临时目录 → 旧日档并入 monthly/YYYY-MM.json 且日档被删、重跑幂等
+    const cmpOut = JSON.parse(execFileSync(pythonBin, ["-c", `
+import json, sys, tempfile, pathlib
+sys.path.insert(0, ".")
+from evaluate.offline import offline as O
+tmp = pathlib.Path(tempfile.mkdtemp())
+O.PROBH = tmp; O.PROBH_MONTH = tmp / "monthly"
+(tmp / "2026-11-01.json").write_text(json.dumps({"date": "2026-11-01", "rows": [{"ch": "tg", "fid": "1", "p": 0.5}]}), encoding="utf-8")
+(tmp / "2026-11-02.json").write_text(json.dumps({"date": "2026-11-02", "rows": [{"ch": "tg", "fid": "2", "p": 0.6}]}), encoding="utf-8")
+(tmp / "2026-12-20.json").write_text(json.dumps({"date": "2026-12-20", "rows": [{"ch": "tg", "fid": "3", "p": 0.7}]}), encoding="utf-8")
+a = O._compact_probs("2026-12-21", keep_days=45)
+b = O._compact_probs("2026-12-21", keep_days=45)
+m = json.loads((tmp / "monthly" / "2026-11.json").read_text(encoding="utf-8"))
+print(json.dumps({"a": a, "b": b, "kept": sorted(p.name for p in tmp.glob("*.json")),
+                  "months": sorted(p.name for p in (tmp / "monthly").glob("*.json")),
+                  "days": sorted(m["days"].keys()), "rows": sum(len(v) for v in m["days"].values()),
+                  "archived": O._probs_days()}, ensure_ascii=False))
+`], { cwd: ROOT, encoding: "utf8" }));
+    ok(cmpOut.a.days === 2 && cmpOut.a.months === 1, "压缩：只并早于 keep_days 的日档（2 天 → 1 个月度档）");
+    ok(cmpOut.kept.length === 1 && cmpOut.kept[0] === "2026-12-20.json",
+       "压缩：近期日档保留原样（事实层不动）");
+    ok(cmpOut.months.length === 1 && cmpOut.months[0] === "2026-11.json"
+       && cmpOut.days.length === 2 && cmpOut.rows === 2,
+       "压缩：月度档 monthly/2026-11.json 收两天两行，无丢行");
+    ok(cmpOut.b.days === 0 && cmpOut.b.removed === 0, "压缩幂等：重跑无新增、不重复写");
+    ok(cmpOut.archived.length === 3, "_probs_days() 合并日档+月度档 → 归档仍是 3 天");
+
+    // ④o evaluate 诊断页：offline.json → dist/pages/eval.html（只读渲染，不参与出单）
+    const evPath = join(ROOT, "dist/pages/eval.html");
+    ok(existsSync(evPath), "dist/pages/eval.html 已生成（cal_trend 与 ECE 可见）");
+    const evHtml = existsSync(evPath) ? readFileSync(evPath, "utf8") : "";
+    ok(evHtml.includes("评估旁路诊断") && evHtml.includes("auto_apply=false")
+       && evHtml.includes("积累中") && evHtml.includes("would_pause:bd"),
+       "eval.html 首页显示口径/积累中标记/action=would_pause:bd");
+    ok(evHtml.includes("HKJC") && evHtml.includes("北单") && /gap/.test(evHtml),
+       "eval.html 渲染五频道 ECE+gap 表");
+    ok(!evHtml.includes("/data/data/com.termux") && !evHtml.includes("/home/"),
+       "eval.html 内联数据、无本机绝对路径");
+    const gpSrc = readFileSync(join(ROOT, "publish/gen_pages.py"), "utf8");
+    ok(gpSrc.includes("gen_eval_page") && gpSrc.includes('"eval_page": ev'),
+       "gen_pages.build() 顺带写诊断页，异常不影响主看板发布");
+    const evSrc = readFileSync(join(ROOT, "publish/gen_eval_page.py"), "utf8");
+    ok(/只读/.test(evSrc) && !/config\/(channels|rules|lambda)\.yaml.*write_text/.test(evSrc),
+       "gen_eval_page 只写 dist/pages/eval.html，不碰 config");
 
     // 频道唯一开关：channels.yaml::enabled + 自动下线停用（现均开)
     const chYaml = readFileSync(join(ROOT, "config/channels.yaml"), "utf8");

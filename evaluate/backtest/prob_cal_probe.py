@@ -81,13 +81,20 @@ def archive_pairs(channel: str, since: str, until: str):
     scores = {str(f): sc for f, sc in con.execute(
         "select fid, score from facts where date>=? and date<=?", (since, until))}
     con.close()
-    out = []
+    snaps = []                                  # (date, rows)：日档 + 月度派生档
     for f in sorted(PROBH.glob("*.json")):
-        d = json.loads(f.read_text(encoding="utf-8"))
-        day = str(d.get("date") or f.stem)[:10]
+        dd = json.loads(f.read_text(encoding="utf-8"))
+        snaps.append((str(dd.get("date") or f.stem)[:10], dd.get("rows") or []))
+    md = PROBH / "monthly"
+    if md.exists():
+        for mf in sorted(md.glob("*.json")):
+            mm = json.loads(mf.read_text(encoding="utf-8")).get("days") or {}
+            snaps.extend((str(k)[:10], v or []) for k, v in sorted(mm.items()))
+    out = []
+    for day, rows in sorted(snaps):
         if not (since <= day <= until):
             continue
-        for r in (d.get("rows") or []):
+        for r in rows:
             if r.get("ch") != channel or r.get("p") is None:
                 continue
             sc = parse_score(scores.get(str(r.get("fid")), "") or "")

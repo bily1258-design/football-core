@@ -178,7 +178,13 @@ def build(v2_path: Path, out: Path, today: str | None = None) -> dict:
     hd.mkdir(parents=True, exist_ok=True)
     for d, obj in hist.items():
         (hd / ("%s.json" % d)).write_text(dump(obj), encoding="utf-8")
-    return {"out": str(out), "count": (doc.get("meta") or {}).get("count"),
+    try:                                   # 诊断页（只读旁路），失败不影响主看板
+        from publish import gen_eval_page
+        ev = gen_eval_page.build(out)
+    except Exception as exc:               # noqa: BLE001
+        ev = {"eval_html": False, "reason": "%s: %s" % (type(exc).__name__, exc)}
+    return {"out": str(out), "eval_page": ev,
+            "count": (doc.get("meta") or {}).get("count"),
             "v2_sha": sha12(raw),
             "boot_count": len(json.loads((out / "data" / "v2_boot.json").read_text())["matches"]),
             "parlay_hist": sorted(hist),
