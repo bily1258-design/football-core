@@ -206,6 +206,33 @@ export default {
       "窗口不足时写明哪两条规则还判不了");
     ok(Array.isArray(off.warnings), "offline 落盘单列 warnings（warn 级不进 breaches）");
 
+    // ④i ECE 只给幅度，方向单列 cal（过自信/欠自信）——cal 落在 history 日档里
+    const offHist = JSON.parse(R("evaluate/offline/history/" + off.date + ".json"));
+    const cal = offHist.cal || {};
+    const calChs = Object.keys(cal);
+    ok(calChs.length >= 4, "offline 日档落盘 cal 逐频道概率校准方向（" + calChs.join(",") + "）");
+    ok(calChs.every((ch) => {
+      const c = cal[ch];
+      return typeof c.n === "number" && typeof c.mean_p === "number"
+        && typeof c.hit === "number" && typeof c.gap === "number"
+        && ["over", "under", "flat"].includes(c.bias);
+    }), "cal 每条带 n/mean_p/hit/gap/bias");
+    ok(calChs.every((ch) => Math.abs((cal[ch].mean_p - cal[ch].hit) - cal[ch].gap) < 0.0005),
+       "cal.gap = mean_p - hit（正=概率高估/过自信）");
+    ok(calChs.every((ch) => cal[ch].bias === (cal[ch].gap > 0 ? "over" : cal[ch].gap < 0 ? "under" : "flat")),
+       "cal.bias 由 gap 符号唯一决定");
+    ok(calChs.every((ch) => ((offHist.ece || {})[ch] || {}).n === cal[ch].n),
+       "cal.n 与 ece.n 同源（同一批已结算样本）");
+    ok(off.verdicts.filter((v) => v.rule === "ece" && cal[v.channel])
+        .every((v) => v.bias === cal[v.channel].bias && v.gap === cal[v.channel].gap),
+       "ece verdict 带 bias/gap（ECE 超标时能看出过自信还是欠自信）");
+    ok(off.verdicts.some((v) => v.rule === "ece" && v.channel === "bd" && v.verdict === "breach"
+                         && v.bias === "over"),
+       "bd ECE 超标落 breach 且标明 bias=over（过自信）");
+    const offSrc = R("evaluate/offline/offline.py");
+    ok(offSrc.includes("cal)") && offSrc.includes('"bias": "over" if gap > 0'),
+       "offline 源码：_window 返回 cal 四元组 + bias 三态");
+
     // 频道唯一开关：channels.yaml::enabled + 自动下线停用（现均开)
     const chYaml = readFileSync(join(ROOT, "config/channels.yaml"), "utf8");
     const nEnabled = (chYaml.match(/^\s+enabled: true$/gm) || []).length;

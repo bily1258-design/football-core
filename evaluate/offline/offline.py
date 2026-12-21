@@ -83,13 +83,25 @@ def _window(pred_doc, since, scores):
             p = rec.get("prob")
             if isinstance(p, (int, float)):
                 ece_pts[ch].append((float(p), 1.0 if res == "hit" else 0.0))
+    cal = {}
+    for ch, pts in ece_pts.items():
+        if not pts:
+            continue
+        mp = sum(p for p, _ in pts) / len(pts)
+        hr = sum(h for _, h in pts) / len(pts)
+        gap = mp - hr
+        cal[ch] = {"n": len(pts), "mean_p": round(mp, 4), "hit": round(hr, 4),
+                   "gap": round(gap, 4),
+                   # gap>0 = 模型概率高于实际命中（过自信）；ECE 只看幅度，方向必须单列
+                   "bias": "over" if gap > 0 else ("under" if gap < 0 else "flat")}
     rates = {}
     for ch, buckets in star.items():
         rates[ch] = {}
         for s, b in sorted(buckets.items()):
             rates[ch][str(s)] = {"n": b["n"], "hit": b["hit"],
                                  "rate": round(b["hit"] / b["n"], 4) if b["n"] else None}
-    return {ch: _ece(v) for ch, v in ece_pts.items()}, rates, {ch: len(v) for ch, v in ece_pts.items()}
+    return ({ch: _ece(v) for ch, v in ece_pts.items()}, rates,
+            {ch: len(v) for ch, v in ece_pts.items()}, cal)
 
 
 def _cuts():
@@ -203,7 +215,7 @@ def main(argv=None) -> int:
         "select fid, score from facts where date>=? and date<=?", (since, until))}
     con.close()
 
-    ece, rates, ece_n = _window(pred, since, scores)
+    ece, rates, ece_n, cal = _window(pred, since, scores)
     clv = (json.loads(CLV.read_text(encoding="utf-8")).get("by_channel") or {}) if CLV.exists() else {}
     cuts = _cuts()
 
@@ -212,6 +224,7 @@ def main(argv=None) -> int:
            "clv": {ch: {"n": v.get("n"), "mean_clv": v.get("mean_clv")}
                    for ch, v in clv.items() if v.get("n")},
            "ece": {ch: {"value": v, "n": ece_n.get(ch)} for ch, v in ece.items()},
+           "cal": cal,
            "star": rates, "cuts": cuts}
     HIST.mkdir(parents=True, exist_ok=True)
     (HIST / f"{today}.json").write_text(json.dumps(day, ensure_ascii=False, sort_keys=True, indent=1),
@@ -245,6 +258,9 @@ def main(argv=None) -> int:
     for ch in CHS:
         v = _verdict(ece.get(ch), ece_max, ece_n.get(ch, 0), int(cfg.get("ece_min_n", 200)),
                      (ece.get(ch) or 0) <= ece_max, True)
+        if ch in cal:           # 方向：ECE 只给幅度，过自信/欠自信靠 cal.gap 单列
+            v["bias"] = cal[ch]["bias"]
+            v["gap"] = cal[ch]["gap"]
         verdicts.append({"channel": ch, "rule": "ece", **v})
 
     # ③ ★单调性

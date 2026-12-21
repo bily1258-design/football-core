@@ -36,7 +36,7 @@
    "n": 2,
    "need_n": 3,
    "rule": "clv_neg_windows",
-   "value": 0.003,
+   "value": 0.0031,
    "verdict": "insufficient_data"
   },
   {
@@ -72,23 +72,29 @@
    "verdict": "insufficient_data"
   },
   {
+   "bias": "under",
    "channel": "hk",
-   "n": 1791,
+   "gap": -0.0245,
+   "n": 1792,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0301,
+   "value": 0.0298,
    "verdict": "ok"
   },
   {
+   "bias": "over",
    "channel": "tg",
-   "n": 1941,
+   "gap": 0.041,
+   "n": 1942,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0407,
+   "value": 0.041,
    "verdict": "ok"
   },
   {
+   "bias": "under",
    "channel": "hg",
+   "gap": -0.0731,
    "n": 195,
    "need_n": 200,
    "rule": "ece",
@@ -96,7 +102,9 @@
    "verdict": "insufficient_data"
   },
   {
+   "bias": "over",
    "channel": "bd",
+   "gap": 0.0643,
    "n": 216,
    "rule": "ece",
    "threshold": 0.06,
@@ -104,11 +112,13 @@
    "verdict": "breach"
   },
   {
+   "bias": "over",
    "channel": "jz",
-   "n": 54,
+   "gap": 0.1501,
+   "n": 55,
    "need_n": 200,
    "rule": "ece",
-   "value": 0.2086,
+   "value": 0.1944,
    "verdict": "insufficient_data"
   },
   {
@@ -136,8 +146,8 @@
     },
     "2": {
      "hit": 357,
-     "n": 719,
-     "rate": 0.4965
+     "n": 720,
+     "rate": 0.4958
     },
     "3": {
      "hit": 105,
@@ -170,8 +180,8 @@
      "higher": 2,
      "higher_rate": 0.5926,
      "lower": 1,
-     "lower_rate": 0.6068,
-     "z": -0.53
+     "lower_rate": 0.6063,
+     "z": -0.51
     }
    ],
    "min_n": 300,
@@ -187,8 +197,8 @@
    "star_rates": {
     "1": {
      "hit": 659,
-     "n": 1086,
-     "rate": 0.6068
+     "n": 1087,
+     "rate": 0.6063
     },
     "2": {
      "hit": 288,
@@ -305,9 +315,9 @@
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 14,
-     "n": 36,
-     "rate": 0.3889
+     "hit": 15,
+     "n": 37,
+     "rate": 0.4054
     },
     "2": {
      "hit": 1,
@@ -379,6 +389,6 @@
  "warnings": [],
  "window": [
   "2026-11-22",
-  "2026-12-22"
+  "2026-12-21"
  ]
 }

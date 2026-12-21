@@ -5,30 +5,30 @@
   "rules.yaml": "3.42.0"
  },
  "date": "2026-12-21",
- "final": false,
+ "final": true,
  "prod": {
-  "brier": 0.5551,
-  "hit_rate": 0.5238,
-  "logloss": 0.9414,
-  "n": 21
+  "brier": 0.569,
+  "hit_rate": 0.5,
+  "logloss": 0.9605,
+  "n": 22
  },
  "rule": "影子只读：按日重算温度校准变体指标，结论不自动改写 config",
  "shadow": {
-  "brier": 0.5456,
-  "hit_rate": 0.5238,
-  "logloss": 0.9217,
-  "n": 21
+  "brier": 0.5661,
+  "hit_rate": 0.5,
+  "logloss": 0.9496,
+  "n": 22
  },
- "unscored": 1,
+ "unscored": 0,
  "variant": {
   "channel": "hk",
   "prod_T": 1.5,
   "shadow_T": 1.0
  },
  "verdict": {
-  "brier_delta_shadow_minus_prod": -0.0095,
+  "brier_delta_shadow_minus_prod": -0.0029,
   "hit_rate_delta_shadow_minus_prod": 0.0,
-  "logloss_delta_shadow_minus_prod": -0.0197,
+  "logloss_delta_shadow_minus_prod": -0.0109,
   "shadow_better_on_logloss": true
  }
 }

@@ -6,7 +6,7 @@
     "hit_rate": 0.2857,
     "miss": 5,
     "n": 7,
-    "pending": 1,
+    "pending": 0,
     "push": 0
    },
    "star3": {
@@ -32,7 +32,7 @@
     "hit_rate": 0.7059,
     "miss": 5,
     "n": 17,
-    "pending": 1,
+    "pending": 0,
     "push": 0
    }
   },
@@ -47,10 +47,10 @@
    },
    "star2": {
     "hit": 4,
-    "hit_rate": 0.5,
-    "miss": 4,
-    "n": 8,
-    "pending": 1,
+    "hit_rate": 0.4444,
+    "miss": 5,
+    "n": 9,
+    "pending": 0,
     "push": 0
    },
    "star4": {
@@ -72,11 +72,11 @@
   },
   "jz": {
    "star1": {
-    "hit": 0,
-    "hit_rate": 0.0,
+    "hit": 1,
+    "hit_rate": 0.5,
     "miss": 1,
-    "n": 1,
-    "pending": 1,
+    "n": 2,
+    "pending": 0,
     "push": 0
    },
    "star3": {
@@ -107,10 +107,10 @@
   "tg": {
    "star1": {
     "hit": 4,
-    "hit_rate": 0.4444,
-    "miss": 5,
-    "n": 9,
-    "pending": 1,
+    "hit_rate": 0.4,
+    "miss": 6,
+    "n": 10,
+    "pending": 0,
     "push": 0
    },
    "star2": {
@@ -148,13 +148,13 @@
   }
  },
  "date": "2026-12-21",
- "final": false,
- "pending": 5,
+ "final": true,
+ "pending": 0,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
  "rule_version": "3.42.0",
- "settled": 82,
+ "settled": 85,
  "watermark": {
-  "built_at": "2026-12-21 17:19:09",
+  "built_at": "2026-12-21 19:11:10",
   "dates": [
    "2026-12-21",
    "2026-12-22"

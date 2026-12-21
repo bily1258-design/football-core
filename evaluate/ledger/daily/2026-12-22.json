@@ -25,20 +25,12 @@
     "pending": 1,
     "push": 0
    },
-   "star4": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
-    "push": 0
-   },
    "star5": {
     "hit": 0,
     "hit_rate": null,
     "miss": 0,
     "n": 0,
-    "pending": 1,
+    "pending": 2,
     "push": 0
    }
   },
@@ -87,20 +79,12 @@
     "pending": 1,
     "push": 0
    },
-   "star2": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
-    "push": 0
-   },
    "star3": {
     "hit": 0,
     "hit_rate": null,
     "miss": 0,
     "n": 0,
-    "pending": 1,
+    "pending": 2,
     "push": 0
    }
   },
@@ -138,7 +122,7 @@
  "rule_version": "3.42.0",
  "settled": 0,
  "watermark": {
-  "built_at": "2026-12-21 17:19:09",
+  "built_at": "2026-12-21 19:11:10",
   "dates": [
    "2026-12-21",
    "2026-12-22"
