@@ -19,6 +19,7 @@
   "logloss": 0.7852,
   "n": 28
  },
+ "unscored": 0,
  "variant": {
   "channel": "hk",
   "prod_T": 1.5,

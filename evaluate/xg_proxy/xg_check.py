@@ -6,7 +6,7 @@
   - 不写 config / 不写 football.db / 不出单 / 不推外部；
   - 一天一档（evaluate/xg_proxy/daily/<date>.json），一天只写一次，终档不可变；
   - 终档与新算不一致只进 report.json::daily_drift，绝不覆盖；
-  - --rebuild-daily 强制重写，--recheck-daily 才重算终档比对；final = date < today。
+  - --rebuild-daily 强制重写，--recheck-daily 才重算终档比对；final = 当日预测场次全部已出比分。
 
 用途：livedetail 的 xG 代理目前只落库未喂进 λ（ARCHITECTURE 待拍板项）。
 本报告只给「喂进去值不值」的证据：代理 λ 与模型 λ 的相关性、两者对实际进球的 MAE。
@@ -166,14 +166,18 @@ def _verdict(d):
 
 
 def archive_daily(by_day, today, *, rebuild=False, recheck=False, existing=()):
-    """一天一档、只写一次、终档不可变；drift 只记录不覆盖。"""
+    """一天一档、只写一次、终档不可变；drift 只记录不覆盖。
+
+    final = 「该日预测场次全部已有比分（n_score==n 且 n>0）」——不按 date<today 提前冻结：
+    补录比分回来晚，提前冻会把欠采样的日（12-21 归档时 n=21/n_score=0，指标全 null）永久钉死。
+    """
     DAILY.mkdir(parents=True, exist_ok=True)
     idx, drift = [], []
     for d in sorted(set(list(by_day.keys()) + list(existing))):
         f = DAILY / f"{d}.json"
         old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
-        final = d < today
         row = by_day.get(d)
+        final = bool(row and row.get("n_score") == row.get("n") and row.get("n"))
         skip_recompute = old and old.get("final") and not rebuild and not (recheck and row)
         if skip_recompute:
             idx.append({"date": d, "file": f.name, "recheck": "skipped", "final": True,

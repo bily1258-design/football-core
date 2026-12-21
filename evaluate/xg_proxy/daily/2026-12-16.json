@@ -4,7 +4,7 @@
   "lh": -0.2224
  },
  "date": "2026-12-16",
- "final": true,
+ "final": false,
  "mae": {
   "model_a": 0.9332,
   "model_h": 0.7511,

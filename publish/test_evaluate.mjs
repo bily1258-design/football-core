@@ -75,6 +75,9 @@ export default {
       : typeof shDay.verdict.shadow_better_on_logloss === "boolean";
     ok(typeof shDay.rule === "string" && /只读/.test(shDay.rule) && shVerdictOk,
        "shadow 日档带只读口径与 verdict 结论位");
+    ok(rep.daily.map((e) => J("evaluate/shadow/daily/" + e.file))
+       .every((d) => d.final === false || (d.unscored === 0 && d.prod && d.prod.n > 0)),
+       "shadow 日档 final 只能是「当日未收官场次 unscored==0 且有样本」（不按 date<today 提前冻结）");
     ok(typeof rep.daily_note === "string" && /--rebuild-daily/.test(rep.daily_note)
        && /--recheck-daily/.test(rep.daily_note),
        "shadow 日档写明 --rebuild-daily/--recheck-daily 语义");
@@ -240,6 +243,9 @@ export default {
          "xG model_better 必主客两侧 delta 都 > 0");
       ok(xg.totals.n === xgDays.reduce((s, d) => s + (d.n || 0), 0),
          "xG totals.n == 各日 n 之和（口径单点）");
+      ok(xgDays.every((d) => d.final === false
+           || ((d.n_score || 0) === (d.n || 0) && (d.n || 0) > 0)),
+         "xG 日档 final ⇒ 当日预测场次已全部有比分（不按 date<today 提前冻结）");
     }
 
     // ④g evaluate 旁路调度单点（ARCHITECTURE 里必须写明脚本与四个每日归档模块）

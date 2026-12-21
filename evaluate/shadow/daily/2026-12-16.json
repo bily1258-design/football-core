@@ -5,7 +5,7 @@
   "rules.yaml": "3.42.0"
  },
  "date": "2026-12-16",
- "final": true,
+ "final": false,
  "prod": {
   "brier": 0.6298,
   "hit_rate": 0.4167,
@@ -19,6 +19,7 @@
   "logloss": 1.0714,
   "n": 24
  },
+ "unscored": 1,
  "variant": {
   "channel": "hk",
   "prod_T": 1.5,
