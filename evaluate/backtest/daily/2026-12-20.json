@@ -1,7 +1,7 @@
 {
  "date": "2026-12-20",
  "kind": "snapshot",
- "generated_at": "2026-12-21 10:53:44",
+ "generated_at": "2026-12-21 14:39:07",
  "since": "2026-11-21",
  "until": "2026-12-20",
  "search": false,
@@ -19,34 +19,34 @@
     },
     {
      "star": 4,
-     "thr": 0.5817,
-     "n": 225,
-     "hit_rate": 0.6489
+     "thr": 0.5816,
+     "n": 226,
+     "hit_rate": 0.646
     },
     {
      "star": 3,
-     "thr": 0.5488,
+     "thr": 0.5485,
      "n": 144,
      "hit_rate": 0.5764
     },
     {
      "star": 2,
-     "thr": 0.4419,
-     "n": 696,
-     "hit_rate": 0.5187
+     "thr": 0.4418,
+     "n": 698,
+     "hit_rate": 0.5215
     },
     {
      "star": 1,
      "thr": null,
-     "n": 839,
-     "hit_rate": 0.3802
+     "n": 842,
+     "hit_rate": 0.3812
     }
    ],
    "cuts": [
     0.6767,
-    0.5817,
-    0.5488,
-    0.4419
+    0.5816,
+    0.5485,
+    0.4418
    ],
    "method": "quantile",
    "monotone": {
@@ -60,7 +60,7 @@
    },
    "min_n": 200,
    "auto_apply": false,
-   "n": 2048,
+   "n": 2054,
    "cal_t": 1.5,
    "channel": "hk",
    "since": "2026-11-21",
@@ -70,38 +70,38 @@
    "levels": [
     {
      "star": 5,
-     "thr": 0.7106,
-     "n": 123,
-     "hit_rate": 0.6179
+     "thr": 0.7105,
+     "n": 131,
+     "hit_rate": 0.626
     },
     {
      "star": 4,
-     "thr": 0.6886,
-     "n": 205,
-     "hit_rate": 0.6098
+     "thr": 0.6881,
+     "n": 198,
+     "hit_rate": 0.601
     },
     {
      "star": 3,
      "thr": 0.6699,
      "n": 268,
-     "hit_rate": 0.6194
+     "hit_rate": 0.6231
     },
     {
      "star": 2,
      "thr": 0.6398,
-     "n": 596,
-     "hit_rate": 0.5621
+     "n": 599,
+     "hit_rate": 0.5626
     },
     {
      "star": 1,
      "thr": null,
-     "n": 856,
-     "hit_rate": 0.6157
+     "n": 858,
+     "hit_rate": 0.6166
     }
    ],
    "cuts": [
-    0.7106,
-    0.6886,
+    0.7105,
+    0.6881,
     0.6699,
     0.6398
    ],
@@ -109,19 +109,32 @@
    "monotone": {
     "ok": false,
     "fails": [
-     "★1(0.6157) 未低于 ★2(0.5621)",
-     "★3(0.6194) 未低于 ★4(0.6098)"
+     "★1(0.6166) 未低于 ★2(0.5626)"
     ],
     "assessed": [
      1,
      2,
-     3,
-     4
+     3
     ]
    },
    "min_n": 200,
    "auto_apply": false,
-   "n": 2048,
+   "cross_check": {
+    "method": "search",
+    "cuts": null,
+    "levels": [],
+    "monotone": {
+     "ok": false,
+     "assessed": [],
+     "fails": [
+      "未找到严格单调且每档 ≥ 200 的切点（1907 组候选被判不单调）"
+     ]
+    },
+    "min_gap": null,
+    "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config"
+   },
+   "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config",
+   "n": 2054,
    "cal_t": 1.2,
    "channel": "tg",
    "since": "2026-11-21",
@@ -144,8 +157,8 @@
     {
      "star": 3,
      "thr": 0.5285,
-     "n": 12,
-     "hit_rate": 0.4167
+     "n": 13,
+     "hit_rate": 0.3846
     },
     {
      "star": 2,
@@ -156,8 +169,8 @@
     {
      "star": 1,
      "thr": null,
-     "n": 41,
-     "hit_rate": 0.439
+     "n": 42,
+     "hit_rate": 0.4286
     }
    ],
    "cuts": [
@@ -174,7 +187,7 @@
    },
    "min_n": 200,
    "auto_apply": false,
-   "n": 106,
+   "n": 108,
    "cal_t": 4.0,
    "channel": "hg",
    "since": "2026-11-21",

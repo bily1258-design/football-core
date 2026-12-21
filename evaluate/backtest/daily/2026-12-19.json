@@ -1,7 +1,7 @@
 {
  "date": "2026-12-19",
  "kind": "snapshot",
- "generated_at": "2026-12-21 10:53:36",
+ "generated_at": "2026-12-21 14:34:26",
  "since": "2026-11-20",
  "until": "2026-12-19",
  "search": false,
@@ -119,6 +119,21 @@
    },
    "min_n": 200,
    "auto_apply": false,
+   "cross_check": {
+    "method": "search",
+    "cuts": null,
+    "levels": [],
+    "monotone": {
+     "ok": false,
+     "assessed": [],
+     "fails": [
+      "未找到严格单调且每档 ≥ 200 的切点（1763 组候选被判不单调）"
+     ]
+    },
+    "min_gap": null,
+    "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config"
+   },
+   "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config",
    "n": 2020,
    "cal_t": 1.2,
    "channel": "tg",

@@ -282,6 +282,18 @@ export default {
       const arch2 = R("ARCHITECTURE.md");
       ok(arch2.includes("backtest") && arch2.includes("--archive-daily"),
          "ARCHITECTURE 写明 backtest 阈值标定日档(--archive-daily)");
+      // 分位法在概率平坦区切点会塌在一起（相邻档命中率≈相同）→ 必须自动带网格搜索交叉验证，两套建议并列留痕
+      ok(docs.every((d) => Object.keys(d.channels || {}).every((ch) => {
+           const c = d.channels[ch];
+           if (d.search || c.monotone.ok || (c.n || 0) < 200) return true;
+           return c.cross_check && c.cross_check.method === "search"
+                  && (c.cross_check.cuts === null ? c.cross_check.levels.length === 0
+                                                  : c.cross_check.cuts.length === 4)
+                  && typeof c.suggestion === "string" && c.suggestion.length > 0;
+         })), "分位切点不单调的频道必带 cross_check(网格搜索) + suggestion（不静默给一套不单调切点）");
+      const btSrc = R("evaluate/backtest/calibrate_thresholds.py");
+      ok(btSrc.includes('res["cross_check"]') && btSrc.includes("样本量均分≠概率区分度"),
+         "calibrate_thresholds 源码：分位不单调 → 自动 search_cuts 交叉验证");
     }
 
     // ⑤ 影子只读源码不得 import 生产写端

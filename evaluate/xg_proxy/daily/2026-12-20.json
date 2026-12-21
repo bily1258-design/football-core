@@ -4,19 +4,19 @@
   "lh": 0.2651
  },
  "date": "2026-12-20",
- "final": false,
+ "final": true,
  "mae": {
-  "model_a": 0.8079,
-  "model_h": 0.8008,
-  "proxy_a": 0.7963,
-  "proxy_h": 0.9269
+  "model_a": 0.798,
+  "model_h": 0.7806,
+  "proxy_a": 0.7847,
+  "proxy_h": 0.9042
  },
  "mae_delta": {
-  "a": -0.0116,
-  "h": 0.1261
+  "a": -0.0133,
+  "h": 0.1236
  },
  "n": 59,
- "n_score": 54,
+ "n_score": 59,
  "ratio": {
   "la": 1.2212,
   "lh": 0.9137

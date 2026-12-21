@@ -231,7 +231,19 @@ def main(argv=None):
     out = {}
     for ch in a.channels.split(","):
         rows = collect(ch, a.since, a.until)
-        res = (search_cuts(rows) if a.search else thresholds(rows, SHARES.get(ch, SHARES["hk"])))
+        if a.search:
+            res = search_cuts(rows)
+        else:
+            res = thresholds(rows, SHARES.get(ch, SHARES["hk"]))
+            if not res["monotone"]["ok"] and len(rows) >= MIN_N:
+                # 分位法只按样本量均分档，概率平坦区会把切点切太密（相邻档命中率差≈0）→
+                # 自动交叉验证：网格搜索能否给出严格单调且每档 ≥min_n 的切点。两套建议并列留痕，仍只出建议。
+                alt = search_cuts(rows)
+                res["cross_check"] = {k: alt.get(k) for k in
+                                      ("method", "cuts", "levels", "monotone", "min_gap", "suggestion")}
+                res["suggestion"] = alt.get("suggestion") or (
+                    "分位法切点不单调（样本量均分≠概率区分度）；网格搜索建议 cuts=%s（min_gap=%s），人工确认后再改 config"
+                    % (alt.get("cuts"), alt.get("min_gap")))
         res.update({"n": len(rows), "cal_t": CFG.cal_t.get(ch), "channel": ch,
                     "since": a.since, "until": a.until})
         out[ch] = res

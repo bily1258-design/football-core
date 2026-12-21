@@ -1,7 +1,7 @@
 {
  "date": "2026-11-22",
  "kind": "snapshot",
- "generated_at": "2026-12-21 11:48:00",
+ "generated_at": "2026-12-21 14:29:44",
  "since": "2026-10-24",
  "until": "2026-11-22",
  "search": false,
@@ -120,6 +120,61 @@
    },
    "min_n": 200,
    "auto_apply": false,
+   "cross_check": {
+    "method": "search",
+    "cuts": [
+     0.676,
+     0.6627,
+     0.6435,
+     0.6109
+    ],
+    "levels": [
+     {
+      "star": 5,
+      "thr": 0.676,
+      "n": 550,
+      "hit_rate": 0.6618
+     },
+     {
+      "star": 4,
+      "thr": 0.6627,
+      "n": 243,
+      "hit_rate": 0.6255
+     },
+     {
+      "star": 3,
+      "thr": 0.6435,
+      "n": 269,
+      "hit_rate": 0.6059
+     },
+     {
+      "star": 2,
+      "thr": 0.6109,
+      "n": 919,
+      "hit_rate": 0.5887
+     },
+     {
+      "star": 1,
+      "thr": null,
+      "n": 458,
+      "hit_rate": 0.5742
+     }
+    ],
+    "monotone": {
+     "ok": true,
+     "fails": [],
+     "assessed": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    "min_gap": 0.0145,
+    "suggestion": null
+   },
+   "suggestion": "分位法切点不单调（样本量均分≠概率区分度）；网格搜索建议 cuts=[0.676, 0.6627, 0.6435, 0.6109]（min_gap=0.0145），人工确认后再改 config",
    "n": 2439,
    "cal_t": 1.2,
    "channel": "tg",
