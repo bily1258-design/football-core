@@ -228,9 +228,14 @@ export default {
     ok(off.verdicts.filter((v) => v.rule === "ece" && cal[v.channel])
         .every((v) => v.bias === cal[v.channel].bias && v.gap === cal[v.channel].gap),
        "ece verdict 带 bias/gap（ECE 超标时能看出过自信还是欠自信）");
-    ok(off.verdicts.some((v) => v.rule === "ece" && v.channel === "bd" && v.verdict === "breach"
-                         && v.bias === "over"),
-       "bd ECE 超标落 breach 且标明 bias=over（过自信）");
+    const bdEce = off.verdicts.find((v) => v.rule === "ece" && v.channel === "bd");
+    ok(!!bdEce && bdEce.bias === "over",
+       "bd ECE verdict 标 bias=over（过自信；n 变化只改 verdict 不改方向）");
+    ok(off.verdicts.filter((v) => v.rule === "ece").every((v) =>
+         v.verdict === "breach"
+           ? (v.n >= (v.need_n || 200) && Math.abs(v.value) >= v.threshold)
+           : (v.n < (v.need_n || 200) || Math.abs(v.value) < v.threshold || v.verdict === "ok")),
+       "ECE verdict 与口径一致：breach 必须 n≥ece_min_n 且 ECE≥门槛，样本不足只能 insufficient_data");
     const offSrc = R("evaluate/offline/offline.py");
     ok(offSrc.includes("cal)") && offSrc.includes('"bias": "over" if gap > 0'),
        "offline 源码：_window 返回 cal 四元组 + bias 三态");
@@ -270,8 +275,16 @@ export default {
        "prob_hist 行形状 fid/ch/p∈(0,1)/s/pick/hcp/cn 齐全");
     ok(phDocs.some((d) => d.rows.some((r) => r.ch === "bd")) && phDocs.some((d) => d.rows.some((r) => r.ch === "hk")),
        "prob_hist 同时覆盖 hk 与 bd（bd 概率史只从 12 月起，靠归档积累）");
-    ok(offSrc.includes("if f.exists():") && offSrc.includes("历史概率不可变"),
-       "prob_hist 写一次即终档：已存在则 skip（不改历史概率）");
+    ok(offSrc.includes("if f.exists() and not rebuild:") && offSrc.includes("历史概率不可变")
+       && offSrc.includes("--rebuild-probs"),
+       "prob_hist 写一次即终档：已存在则 skip，仅显式 --rebuild-probs 才重写");
+    const phKeys = new Set();
+    let phDup = 0;
+    for (const d of phDocs) for (const r of d.rows) {
+      const k = r.ch + "|" + r.fid;
+      if (phKeys.has(k)) phDup++; else phKeys.add(k);
+    }
+    ok(phDup === 0, "prob_hist 无同 fid 同频道重复行（跨日快照去重后重放：" + phDup + "）");
     ok(calSrc.includes("def archive_pairs") && calSrc.includes('--source') && calSrc.includes("ledger.settle"),
        "prob_cal_probe 增 --source archive 读 prob_hist，结算仍走 ledger.settle 单一来源");
 
@@ -332,8 +345,8 @@ print(json.dumps({"a": a, "b": b, "kept": sorted(p.name for p in tmp.glob("*.jso
     ok(existsSync(evPath), "dist/pages/eval.html 已生成（cal_trend 与 ECE 可见）");
     const evHtml = existsSync(evPath) ? readFileSync(evPath, "utf8") : "";
     ok(evHtml.includes("评估旁路诊断") && evHtml.includes("auto_apply=false")
-       && evHtml.includes("积累中") && evHtml.includes("would_pause:bd"),
-       "eval.html 首页显示口径/积累中标记/action=would_pause:bd");
+       && evHtml.includes("积累中") && evHtml.includes(">" + off.action + "<"),
+       "eval.html 首页显示口径/积累中标记/建议动作与 offline.json::action 一致（" + off.action + "）");
     ok(evHtml.includes("HKJC") && evHtml.includes("北单") && /gap/.test(evHtml),
        "eval.html 渲染五频道 ECE+gap 表");
     ok(!evHtml.includes("/data/data/com.termux") && !evHtml.includes("/home/"),

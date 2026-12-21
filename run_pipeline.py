@@ -95,6 +95,30 @@ def _snapshot_files(since, until):
     return out
 
 
+def _dedup_facts(facts):
+    """同一 fid 在多个日档快照里各有一份（后续日档会修正开球时间/补上比分）→ 只留一条。
+
+    取值优先级：已有比分 > 日期更晚（更新的快照）> 靠后出现。首见位置保留 → 输出顺序稳定。
+    不修会把同一场比赛在两天逐日表里各展示一次（跨日重复）。
+    """
+    best = {}
+    order = []
+    for i, f in enumerate(facts):
+        k = f.get("fid") or f.get("id")
+        if not k:                      # 无 fid 的行不去重、也不丢（不静默丢行）
+            best[("", i)] = (None, f)
+            order.append(("", i))
+            continue
+        rk = (1 if (f.get("score") or "").strip() else 0, f.get("date") or "", i)
+        cur = best.get(k)
+        if cur is None:
+            order.append(k)
+            best[k] = (rk, f)
+        elif rk > cur[0]:
+            best[k] = (rk, f)
+    return [best[k][1] for k in order]
+
+
 def stage_compute(m, since, until, channels, pred_since=None):
     """pred_since：看板展示窗口起点（近 30 天，口径在 rules.yaml display.history_days）。
 
@@ -109,6 +133,7 @@ def stage_compute(m, since, until, channels, pred_since=None):
     for p in _snapshot_files(ps, until):
         d = json.loads(p.read_text())
         facts.extend(d.get("facts") or d.get("rows") or [])
+    facts = _dedup_facts(facts)
     t0 = time.time()
     preds = pipeline.run(facts, channels=tuple(channels))
     legs, dropped = parlay.build_legs(preds, min_date=since)

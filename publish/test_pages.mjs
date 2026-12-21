@@ -39,6 +39,14 @@ export default {
         `${f} 与 publish/assets 逐字节一致`);
     }
 
+    // ①b 改了 v2.js / v2.css 必须同步换 ?v=（否则微信内旧缓存照跑旧脚本）
+    for (const [asset, page] of [["v2.js", "v2.html"], ["v2.css", "v2.html"]]) {
+      const html = readFileSync(P("publish", "assets", page), "utf8");
+      const want = sha(readFileSync(P("publish", "assets", asset))).slice(0, 8);
+      const m = html.match(new RegExp(asset.replace(".", "\\.") + "\\?v=([0-9a-f]{8})"));
+      ok(!!m && m[1] === want, `${page} 的 ${asset}?v= 等于 sha256(${asset})[:8]`);
+    }
+
     // ② 出口不加工数据
     const v2b = readFileSync(join(pages, "data", "v2.json"));
     ok(existsSync(v2prod) && sha(v2b) === sha(readFileSync(v2prod)),

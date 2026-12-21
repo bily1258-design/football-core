@@ -14,10 +14,18 @@
     "hit_rate": null,
     "miss": 0,
     "n": 0,
-    "pending": 2,
+    "pending": 1,
     "push": 0
    },
    "star3": {
+    "hit": 0,
+    "hit_rate": null,
+    "miss": 0,
+    "n": 0,
+    "pending": 2,
+    "push": 0
+   },
+   "star4": {
     "hit": 0,
     "hit_rate": null,
     "miss": 0,
@@ -30,7 +38,7 @@
     "hit_rate": null,
     "miss": 0,
     "n": 0,
-    "pending": 2,
+    "pending": 1,
     "push": 0
    }
   },
@@ -61,7 +69,7 @@
     "pending": 1,
     "push": 0
    },
-   "star3": {
+   "star4": {
     "hit": 0,
     "hit_rate": null,
     "miss": 0,
@@ -92,7 +100,15 @@
     "hit_rate": null,
     "miss": 0,
     "n": 0,
-    "pending": 2,
+    "pending": 1,
+    "push": 0
+   },
+   "star4": {
+    "hit": 0,
+    "hit_rate": null,
+    "miss": 0,
+    "n": 0,
+    "pending": 1,
     "push": 0
    }
   },
@@ -130,7 +146,7 @@
  "rule_version": "3.42.0",
  "settled": 0,
  "watermark": {
-  "built_at": "2026-12-21 22:25:02",
+  "built_at": "2026-12-21 23:30:32",
   "dates": [
    "2026-12-21",
    "2026-12-22"

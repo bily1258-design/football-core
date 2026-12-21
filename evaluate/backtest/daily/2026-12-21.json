@@ -1,7 +1,7 @@
 {
  "date": "2026-12-21",
  "kind": "snapshot",
- "generated_at": "2026-12-21 13:30:08",
+ "generated_at": "2026-12-21 23:29:28",
  "since": "2026-11-22",
  "until": "2026-12-21",
  "search": false,
@@ -25,15 +25,15 @@
     },
     {
      "star": 3,
-     "thr": 0.5505,
-     "n": 131,
-     "hit_rate": 0.5802
+     "thr": 0.5497,
+     "n": 132,
+     "hit_rate": 0.5833
     },
     {
      "star": 2,
      "thr": 0.4424,
      "n": 643,
-     "hit_rate": 0.5319
+     "hit_rate": 0.5303
     },
     {
      "star": 1,
@@ -45,7 +45,7 @@
    "cuts": [
     0.6773,
     0.5839,
-    0.5505,
+    0.5497,
     0.4424
    ],
    "method": "quantile",
@@ -60,7 +60,7 @@
    },
    "min_n": 200,
    "auto_apply": false,
-   "n": 1888,
+   "n": 1889,
    "cal_t": 1.5,
    "channel": "hk",
    "since": "2026-11-22",
@@ -95,8 +95,8 @@
     {
      "star": 1,
      "thr": null,
-     "n": 789,
-     "hit_rate": 0.6198
+     "n": 790,
+     "hit_rate": 0.619
     }
    ],
    "cuts": [
@@ -109,7 +109,7 @@
    "monotone": {
     "ok": false,
     "fails": [
-     "★1(0.6198) 未低于 ★2(0.5601)"
+     "★1(0.6190) 未低于 ★2(0.5601)"
     ],
     "assessed": [
      1,
@@ -131,10 +131,11 @@
      ]
     },
     "min_gap": null,
+    "thin_gap_max": null,
     "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config"
    },
    "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config",
-   "n": 1888,
+   "n": 1889,
    "cal_t": 1.2,
    "channel": "tg",
    "since": "2026-11-22",

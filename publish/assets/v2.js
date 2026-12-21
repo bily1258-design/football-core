@@ -129,6 +129,8 @@ function badgeOf(b) {
   if (!b || b.hit == null) return 'wait';
   return b.hit === true || b.hit === 1 ? 'hit' : 'miss';
 }
+/* 已完场却没有判定 = ★0 观望（深盘/低置信按口径不判），不是数据缺失 → 单独一个章 */
+function isObs(r, b) { return !!b && b.hit == null && isFin(r) && !(Number(b.star || 0) >= 1); }
 function sorted(rows) {
   const ch = ST.ch === 'par' ? ST.par.chan : ST.ch;
   const out = rows.slice();
@@ -223,6 +225,7 @@ function starHTML(n) {
 }
 // 命中/未中统一成 48px 透明底圆章(样式见 v2.css .badge)；观望不挂右上角角标
 function badgeHTML(b) {
+  if (b === 'obs') return '<span class="badge wait" title="★0 观望 · 不计判定">观望</span>';
   if (b !== 'hit' && b !== 'miss') return '';
   const x = b === 'hit' ? ['hit', '命中'] : ['miss', '未中'];
   return `<span class="badge ${x[0]}" title="${x[1]}">${x[1]}</span>`;
@@ -575,7 +578,7 @@ function cardHTML(r) {
   const rkH = ST.rank ? `<span class="rk">[${r.hr != null ? r.hr : '–'}]</span>` : '';
   const rkA = ST.rank ? `<span class="rk">[${r.ar != null ? r.ar : '–'}]</span>` : '';
   const favOn = ST.watch.has(r.id) ? 'on' : '';
-  const badge = badgeOf(b);
+  const badge = isObs(r, b) ? 'obs' : badgeOf(b);
   const cov = probOf(ST.ch, b);
   const dchip = ST.ch === 'tg' ? ('首推 ' + (b.d || '8 选 3')) : dirTxt(ST.ch, b.d);
   const neg = ST.ch !== 'tg' && (String(b.d || '').indexOf('客') >= 0 || b.d === '让负');
@@ -960,7 +963,7 @@ function drawerHTML(r) {
     <div class="d-sec"><h4>模型结论</h4>
       <div class="kv"><b>方向</b><span>${esc(dirTxt(cur, b.d))}${p != null ? ' · 覆盖概率 <em>' + pct(p) + '</em>' : ''} <span style="color:var(--ink-3)">（规则估计值，不是中奖率）</span></span></div>
       ${b.star != null ? `<div class="kv"><b>信心星级</b><span>${starInline(b.star)} · ${b.star}/5（赛前信息刻度，不是命中率）</span></div>` : ''}
-      <div class="kv"><b>命中核对</b><span>${badge === 'hit' ? '<em>✓ 落在覆盖档内</em>' : (badge === 'miss' ? '<span style="color:var(--miss);font-weight:700">✗ 未覆盖</span>' : '待开赛 / 待核对 · 不判定')}</span></div>
+      <div class="kv"><b>命中核对</b><span>${badge === 'hit' ? '<em>✓ 落在覆盖档内</em>' : (badge === 'miss' ? '<span style="color:var(--miss);font-weight:700">✗ 未覆盖</span>' : (isObs(r, b) ? '★0 观望 · 不计判定（不计入战绩）' : '待开赛 / 待核对 · 不判定'))}</span></div>
       ${b.gap != null ? `<div class="kv"><b>LGBM 头部差</b><span>${num(b.gap)}（竞足评星口径）</span></div>` : ''}
       ${b.odds ? `<div class="kv"><b>${cur === 'hk' ? '固定赔率' : '赔率'}</b><span>${b.odds.map(num).join(' / ')} <span style="color:var(--ink-3)">${cur === 'hk' ? 'HKJC 自身赔率，随行情波动' : '仅展示有效值'}</span></span></div>` : ''}
       ${b.water != null ? `<div class="kv"><b>水位</b><span>${num(b.water)} <span style="color:var(--ink-3)">非赔率</span></span></div>` : ''}

@@ -174,7 +174,7 @@ def _cal_trend(hist) -> dict:
     return {"min_days": CAL_TREND_DAYS, "days": len(hist), "channels": chans}
 
 
-def _archive_probs(pred, today) -> int:
+def _archive_probs(pred, today, rebuild=False) -> int:
     """把 predictions.json 里每场每频道的 prob/星级/选向按日落档（写一次即终档）。
 
     动机：predictions.json 是滚动近期窗口（8~11 月已无记录），bd 这类新频道
@@ -195,7 +195,7 @@ def _archive_probs(pred, today) -> int:
     wrote = 0
     for d, rows in sorted(by_day.items()):
         f = PROBH / f"{d}.json"
-        if f.exists():          # 只写一次：已归档不回改（历史概率不可变）
+        if f.exists() and not rebuild:   # 只写一次：已归档不回改（历史概率不可变）
             continue
         f.write_text(json.dumps({"date": d, "rows": rows}, ensure_ascii=False,
                                 sort_keys=True, indent=1), encoding="utf-8")
@@ -373,6 +373,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default=None)
     ap.add_argument("--until", default=None)
+    ap.add_argument("--rebuild-probs", dest="rebuild_probs", action="store_true",
+                    help="用当前 predictions.json 重写已存在的 prob_hist 日档（一次性校正；"
+                         "默认只写新日、不回改历史）")
     a = ap.parse_args(argv)
     cfg = _cfg()
     since = a.since or history_since()
@@ -398,7 +401,7 @@ def main(argv=None) -> int:
     HIST.mkdir(parents=True, exist_ok=True)
     (HIST / f"{today}.json").write_text(json.dumps(day, ensure_ascii=False, sort_keys=True, indent=1),
                                         encoding="utf-8")
-    prob_wrote = _archive_probs(pred, today)
+    prob_wrote = _archive_probs(pred, today, rebuild=bool(a.rebuild_probs))
     prob_comp = _compact_probs(today)
     prob_days = len(_probs_days())
     cal_ready = _cal_readiness()
