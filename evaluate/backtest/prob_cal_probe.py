@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""只读诊断：概率温度标定样本外检验（评估旁路，不进生产链）。
+
+口径与生产一致：样本由 `calibrate_thresholds.collect()` 重算（直接调
+`compute.predict.channels.predict_fact`，取星级表作用的那一个 prob），
+本模块只做拟合与报告，**不写 config / 不写 football.db / 不出单**。
+
+用法：
+    python3 -m evaluate.backtest.prob_cal_probe \
+        --channels bd,jz,tg,hg --train 2026-08-01:2026-11-15 --test 2026-11-16:2026-12-21
+
+结论口径：温度缩放 T 是**单调变换**，星级排序完全不变，只改 prob 数值
+（→ 影响 edge/EV 口径的绝对值）；T>1 表示模型过自信。拟合不出 T（train
+样本 <100）就如实打印 skip，不外推。
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+
+from evaluate.backtest.calibrate_thresholds import collect
+from evaluate.offline.offline import _ece
+
+MIN_TRAIN = 100
+MIN_TEST = 50
+
+
+def _logit(p: float) -> float:
+    p = min(max(p, 1e-6), 1 - 1e-6)
+    return math.log(p / (1 - p))
+
+
+def _sig(x: float) -> float:
+    return 1 / (1 + math.exp(-x))
+
+
+def _ll(ps) -> float:
+    """平均 logloss；空样本抛 ValueError（调用方保证非空）。"""
+    tot = 0.0
+    for p, y in ps:
+        q = min(max(p, 1e-9), 1 - 1e-9)
+        tot -= y * math.log(q) + (1 - y) * math.log(1 - q)
+    return tot / len(ps)
+
+
+def _gap(ps) -> float:
+    return sum(p for p, _ in ps) / len(ps) - sum(y for _, y in ps) / len(ps)
+
+
+def fit_temperature(train, lo: float = 0.40, hi: float = 2.00, step: float = 0.01):
+    """网格搜 T 最小化训练窗 logloss；返回 (T*, logloss)。"""
+    best, best_ll = 1.0, None
+    n = int(round((hi - lo) / step))
+    for i in range(n + 1):
+        T = round(lo + i * step, 4)
+        v = _ll([(_sig(_logit(p) / T), y) for p, y in train])
+        if best_ll is None or v < best_ll:
+            best, best_ll = T, v
+    return best, best_ll
+
+
+def _apply(ps, T: float):
+    return [(min(max(_sig(_logit(p) / T), 1e-9), 1 - 1e-9), y) for p, y in ps]
+
+
+def probe(channel: str, train_win, test_win) -> dict:
+    """单频道：重算两窗样本 → 拟合 T → 样本外 ECE/gap/logloss 对比。"""
+    tr = collect(channel, *train_win)
+    te = collect(channel, *test_win)
+    res = {"channel": channel, "n_train": len(tr), "n_test": len(te),
+           "ece_train": _ece(tr), "ece_test": _ece(te),
+           "gap_train": round(_gap(tr), 4) if tr else None,
+           "gap_test": round(_gap(te), 4) if te else None}
+    if len(tr) < MIN_TRAIN or len(te) < MIN_TEST:
+        # 样本不足就如实 skip：不拟合、不外推（bd 08-11 月零样本即走这条）
+        res.update({"skip": True, "skip_reason": f"train={len(tr)}<{MIN_TRAIN} or test={len(te)}<{MIN_TEST}"})
+        return res
+    T, ll_tr = fit_temperature(tr)
+    cal = _apply(te, T)
+    res.update({"skip": False, "T": T, "ll_train": round(_ll(tr), 4),
+                "ll_train_cal": round(ll_tr, 4),
+                "ece_test_cal": _ece(cal),
+                "gap_test_cal": round(_gap(cal), 4),
+                "ll_test": round(_ll(te), 4), "ll_test_cal": round(_ll(cal), 4)})
+    return res
+
+
+def _win(s: str):
+    a, _, b = s.partition(":")
+    return (a, b)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--channels", default="bd,jz,tg,hg")
+    ap.add_argument("--train", default="2026-08-01:2026-11-15")
+    ap.add_argument("--test", default="2026-11-16:2026-12-21")
+    a = ap.parse_args(argv)
+    for ch in [c.strip() for c in a.channels.split(",") if c.strip()]:
+        r = probe(ch, _win(a.train), _win(a.test))
+        if r["skip"]:
+            print(f"{ch} skip {r['skip_reason']} (ece_test={r['ece_test']} gap_test={r['gap_test']})")
+        else:
+            print(f"{ch} T*={r['T']:.2f} train n={r['n_train']} | test n={r['n_test']} "
+                  f"gap {r['gap_test']:+.4f}->{r['gap_test_cal']:+.4f} "
+                  f"ece {r['ece_test']}->{r['ece_test_cal']} "
+                  f"ll {r['ll_test']}->{r['ll_test_cal']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

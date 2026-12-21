@@ -233,6 +233,18 @@ export default {
     ok(offSrc.includes("cal)") && offSrc.includes('"bias": "over" if gap > 0'),
        "offline 源码：_window 返回 cal 四元组 + bias 三态");
 
+    // ④j 温度标定只读诊断：只报 T 不改生产 prob（单调变换不改星级排序）
+    const calSrc = R("evaluate/backtest/prob_cal_probe.py");
+    ok(calSrc.includes("不写 config / 不写 football.db / 不出单"),
+       "prob_cal_probe 声明只读（不写 config/DB、不出单）");
+    ok(calSrc.includes("MIN_TRAIN = 100") && calSrc.includes('res.update({"skip": True'),
+       "prob_cal_probe 样本不足如实 skip，不外推 T");
+    ok(calSrc.includes("单调变换") && calSrc.includes("星级排序完全不变"),
+       "prob_cal_probe 注明温度缩放不改星级排序（只改 prob 数值/edge）");
+    ok(calSrc.includes("from evaluate.backtest.calibrate_thresholds import collect")
+       && !/open\([^)]*[\"']w|write_text/.test(calSrc),
+       "prob_cal_probe 口径复用 collect()，且自身无任何写文件调用");
+
     // 频道唯一开关：channels.yaml::enabled + 自动下线停用（现均开)
     const chYaml = readFileSync(join(ROOT, "config/channels.yaml"), "utf8");
     const nEnabled = (chYaml.match(/^\s+enabled: true$/gm) || []).length;
