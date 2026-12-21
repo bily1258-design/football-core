@@ -215,6 +215,64 @@ def _probs_days() -> list:
     return sorted(days)
 
 
+CAL_FIT_MIN_TRAIN = 100          # 与 evaluate/backtest/prob_cal_probe.py::MIN_TRAIN 同口径
+CAL_FIT_MIN_TEST = 50            # 与 prob_cal_probe.py::MIN_TEST 同口径
+
+
+def _prob_rows_by_day() -> dict:
+    """{date: {"rows": n, "ch": {ch: n}}} —— 日档 + 月度档合并（只读，不碰 DB）。"""
+    out = {}
+
+    def _take(d, rows):
+        t = out.setdefault(d, {"rows": 0, "ch": defaultdict(int)})
+        for r in rows or []:
+            t["rows"] += 1
+            t["ch"][r.get("ch") or "?"] += 1
+
+    if PROBH.exists():
+        for f in sorted(PROBH.glob("*.json")):
+            try:
+                doc = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            _take(f.stem[:10], doc.get("rows"))
+    if PROBH_MONTH.exists():
+        for mf in sorted(PROBH_MONTH.glob("*.json")):
+            try:
+                days = json.loads(mf.read_text(encoding="utf-8")).get("days") or {}
+            except (OSError, ValueError):
+                continue
+            for d, rows in sorted(days.items()):
+                _take(d, rows)
+    return out
+
+
+def _cal_readiness() -> dict:
+    """各频道概率归档「够不够拟合温度」的进度（只写 offline.json，不改任何配置）。
+
+    门槛与 prob_cal_probe 同口径：train ≥ CAL_FIT_MIN_TRAIN、test ≥ CAL_FIT_MIN_TEST，
+    按归档日对半切。不够就 ready=false —— 判不了就写判不了，不外推。
+    """
+    rows = _prob_rows_by_day()
+    days = sorted(rows)
+    cut = len(days) // 2
+    tr_days, te_days = days[:cut], days[cut:]
+    out = {"min_train": CAL_FIT_MIN_TRAIN, "min_test": CAL_FIT_MIN_TEST,
+           "split": "half_days", "days": len(days),
+           "date_min": days[0] if days else None, "date_max": days[-1] if days else None,
+           "train": [tr_days[0], tr_days[-1]] if tr_days else [],
+           "test": [te_days[0], te_days[-1]] if te_days else [],
+           "channels": {}}
+    for ch in CHS:
+        tr = sum(rows[d]["ch"].get(ch, 0) for d in tr_days)
+        te = sum(rows[d]["ch"].get(ch, 0) for d in te_days)
+        ds = [d for d in days if rows[d]["ch"].get(ch, 0)]
+        out["channels"][ch] = {"days": len(ds), "rows": tr + te, "train": tr, "test": te,
+                               "date_min": ds[0] if ds else None, "date_max": ds[-1] if ds else None,
+                               "ready": bool(tr >= CAL_FIT_MIN_TRAIN and te >= CAL_FIT_MIN_TEST)}
+    return out
+
+
 def _compact_probs(today: str, keep_days: int = PROB_KEEP_DAYS) -> dict:
     """旧日档按月合并成派生档，防 prob_hist 日档无限增长（幂等，可重放）。
 
@@ -343,6 +401,7 @@ def main(argv=None) -> int:
     prob_wrote = _archive_probs(pred, today)
     prob_comp = _compact_probs(today)
     prob_days = len(_probs_days())
+    cal_ready = _cal_readiness()
     hist = _hist_load()
 
     verdicts, breaches = [], []
@@ -453,6 +512,7 @@ def main(argv=None) -> int:
         "prob_hist_days": prob_days,
         "prob_hist_wrote": prob_wrote,
         "prob_hist_compacted": prob_comp,
+        "cal_readiness": cal_ready,
         "history_windows": len(hist),
         "warmup": warmup,
         "warmup_note": ("窗口不足 %d 档：① CLV 连续负、④ 阈值离散度仍无法判定，"

@@ -118,7 +118,10 @@ def probe(channel: str, train_win, test_win, source: str = "recompute") -> dict:
            "gap_test": round(_gap(te), 4) if te else None}
     if len(tr) < MIN_TRAIN or len(te) < MIN_TEST:
         # 样本不足就如实 skip：不拟合、不外推（bd 08-11 月零样本即走这条）
-        res.update({"skip": True, "skip_reason": f"train={len(tr)}<{MIN_TRAIN} or test={len(te)}<{MIN_TEST}"})
+        _short = ",".join(f"{k} {len(v)}<{m}"
+                          for k, v, m in (("train", tr, MIN_TRAIN), ("test", te, MIN_TEST))
+                          if len(v) < m)
+        res.update({"skip": True, "skip_reason": f"{_short} (不足不拟合、不外推 T)"})
         return res
     T, ll_tr = fit_temperature(tr)
     cal = _apply(te, T)
@@ -137,14 +140,24 @@ def _win(s: str):
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--channels", default="bd,jz,tg,hg")
+    ap.add_argument("--channels", default="bd,jz,tg,hk,hg")
     ap.add_argument("--train", default="2026-08-01:2026-11-15")
     ap.add_argument("--test", default="2026-11-16:2026-12-21")
     ap.add_argument("--source", choices=("recompute", "archive"), default="recompute",
                     help="recompute=collect() 重算（口径同生产，只有近月）；archive=prob_hist 当期快照")
+    ap.add_argument("--windows", choices=("fixed", "auto"), default="fixed",
+                    help="fixed=用 --train/--test；auto=按归档日对半切（门槛与 offline.cal_readiness 同口径）")
     a = ap.parse_args(argv)
+    tr_win, te_win = _win(a.train), _win(a.test)
+    if a.windows == "auto":
+        from evaluate.offline.offline import _cal_readiness
+        rd = _cal_readiness()
+        if len(rd["train"]) == 2 and len(rd["test"]) == 2:
+            tr_win, te_win = tuple(rd["train"]), tuple(rd["test"])
+        print(f"auto windows: train {tr_win[0]}..{tr_win[1]} / test {te_win[0]}..{te_win[1]}"
+              f" (archive days={rd['days']}, split={rd['split']})")
     for ch in [c.strip() for c in a.channels.split(",") if c.strip()]:
-        r = probe(ch, _win(a.train), _win(a.test), a.source)
+        r = probe(ch, tr_win, te_win, a.source)
         if r["skip"]:
             print(f"{ch} skip {r['skip_reason']} (ece_test={r['ece_test']} gap_test={r['gap_test']})")
         else:

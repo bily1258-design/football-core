@@ -345,6 +345,63 @@ print(json.dumps({"a": a, "b": b, "kept": sorted(p.name for p in tmp.glob("*.jso
     ok(/只读/.test(evSrc) && !/config\/(channels|rules|lambda)\.yaml.*write_text/.test(evSrc),
        "gen_eval_page 只写 dist/pages/eval.html，不碰 config");
 
+    // ④p 温度拟合「能不能跑」的进度（只报进度，不到门槛一律 ready=false）
+    const rd = off.cal_readiness || {};
+    ok(rd.min_train === 100 && rd.min_test === 50 && rd.split === "half_days",
+       "offline.json::cal_readiness 门槛与 prob_cal_probe 同口径（train≥100 / test≥50 / 对半切日）");
+    ok(typeof rd.days === "number" && rd.days >= 1 && Array.isArray(rd.train)
+       && rd.train.length === 2 && Array.isArray(rd.test) && rd.test.length === 2,
+       "cal_readiness 给出归档天数与 train/test 日期区间（" + rd.days + " 天）");
+    const rdc = rd.channels || {};
+    ok(["tg", "hk", "bd", "jz", "hg"].every((ch) => rdc[ch]
+       && typeof rdc[ch].train === "number" && typeof rdc[ch].test === "number"
+       && typeof rdc[ch].ready === "boolean"),
+       "cal_readiness.channels 五频道都有 train/test/ready");
+    ok(Object.values(rdc).every((c) => c.ready === (c.train >= 100 && c.test >= 50)),
+       "ready 严格等于 (train≥100 ∧ test≥50) —— 样本不足绝不 ready");
+    ok(Object.values(rdc).every((c) => c.rows === c.train + c.test && (c.days >= 1 || c.rows === 0)),
+       "rows == train+test（归档行数无重复计数）");
+    ok((rdc.bd || {}).train === 0 ? (rdc.bd || {}).ready === false : true,
+       "bd 训练窗 0 条时 ready=false（先把训练窗填起来，不外推 T）");
+    ok(offSrc.includes("CAL_FIT_MIN_TRAIN") && offSrc.includes("def _cal_readiness")
+       && offSrc.includes("def _prob_rows_by_day"),
+       "cal_readiness 由 offline.py 单点计算（只读日档+月度档，不碰 DB）");
+    const probeSrc = readFileSync(join(ROOT, "evaluate/backtest/prob_cal_probe.py"), "utf8");
+    ok(probeSrc.includes('"--windows"') && probeSrc.includes("_cal_readiness"),
+       "prob_cal_probe 增 --windows auto：按归档对半切窗口（与 cal_readiness 同源）");
+    ok(!/open\([^)]*["']w|write_text/.test(probeSrc),
+       "prob_cal_probe 仍只读（不写 config / 不写 DB）");
+    ok(probeSrc.includes('default="bd,jz,tg,hk,hg"'),
+       "probe 默认频道含 hk（此前默认漏 hk，序列只出四家）");
+    ok(probeSrc.includes("不足不拟合、不外推 T") && !/skip_reason[^\n]*or test=/.test(probeSrc),
+       "skip 文案只列真正不足的一侧，且写明「不外推 T」");
+
+    // ④q eval 版本戳：页面 v= 与 data/eval.json 同源（= offline.json 内容 sha256[:8]）
+    const ejPath = join(ROOT, "dist/pages/data/eval.json");
+    ok(existsSync(ejPath), "dist/pages/data/eval.json 已生成（机读载荷）");
+    const ej = existsSync(ejPath) ? J("dist/pages/data/eval.json") : {};
+    const offRaw = J("evaluate/offline/offline.json");
+    const vWant = execFileSync(pythonBin, ["-c", `
+import hashlib, json
+d = json.load(open("evaluate/offline/offline.json", encoding="utf-8"))
+blob = json.dumps(d, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+print(hashlib.sha256(blob.encode("utf-8")).hexdigest()[:8])
+`], { cwd: ROOT, encoding: "utf8" }).trim();
+    ok(typeof ej.v === "string" && /^[0-9a-f]{8}$/.test(ej.v),
+       "eval.json 带 8 位内容指纹 v（" + ej.v + "）");
+    ok(evHtml.includes("v=" + ej.v), "eval.html 页面显示同一个 v（v=" + ej.v + "）");
+    ok(ej.date === offRaw.date && ej.action === offRaw.action
+       && ej.auto_apply === false && ej.auto_apply === offRaw.auto_apply,
+       "eval.json 的 date/action/auto_apply 与 offline.json 一致（口径单点）");
+    ok(JSON.stringify(ej.channels ? Object.keys(ej.channels).sort() : []) === JSON.stringify(["bd", "hg", "hk", "jz", "tg"]),
+       "eval.json::channels 五频道齐全");
+    ok(ej.v === vWant,
+       "eval.json::v == sha256(offline.json 规范序列化)[:8]（v 由内容算出，不是时间戳）");
+    ok(ej.cal_trend && (ej.cal_readiness || {}).days === offRaw.cal_readiness.days,
+       "eval.json 同步 cal_trend 与 cal_readiness（只读派生，页面与机读同一份）");
+    ok(!/datetime|strftime|time\.time/.test(evSrc),
+       "gen_eval_page 不用时间戳：eval.html/eval.json 同日重跑字节稳定（可 diff）");
+
     // 频道唯一开关：channels.yaml::enabled + 自动下线停用（现均开)
     const chYaml = readFileSync(join(ROOT, "config/channels.yaml"), "utf8");
     const nEnabled = (chYaml.match(/^\s+enabled: true$/gm) || []).length;

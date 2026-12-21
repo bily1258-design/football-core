@@ -12,6 +12,7 @@ ECE 幅度（value/threshold）+ cal 方向（gap = mean_p - hit）+ 跨日 gap 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import sys
@@ -89,6 +90,42 @@ def _spark(series: list) -> str:
             % (w, h, w, h, zero, w, zero, " ".join(pts)))
 
 
+def _v_of(doc: dict) -> str:
+    """内容指纹：offline.json 规范序列化的 sha256[:8]（同口径写进 eval.json 与页面）。"""
+    blob = json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:8]
+
+
+def build_payload(doc: dict) -> dict:
+    """data/eval.json：页面同一份口径的机读载荷（不含时间戳，便于日间 diff）。"""
+    by = {}
+    for v in (doc.get("verdicts") or []):
+        by.setdefault(v.get("channel"), {})[v.get("rule")] = v
+    ct = doc.get("cal_trend") or {}
+    ctc = ct.get("channels") or {}
+    chans = {}
+    for ch in CHS:
+        r = by.get(ch) or {}
+        ece = r.get("ece") or {}
+        chans[ch] = {"ece": ece.get("value"), "gap": ece.get("gap"), "bias": ece.get("bias"),
+                     "n": ece.get("n"), "verdict": ece.get("verdict"),
+                     "star_monotone": (r.get("star_monotone") or {}).get("verdict"),
+                     "clv_neg_windows": (r.get("clv_neg_windows") or {}).get("verdict"),
+                     "thr_dispersion": (r.get("thr_dispersion") or {}).get("verdict")}
+    return {"v": _v_of(doc), "date": doc.get("date"), "status": doc.get("status"),
+            "action": doc.get("action"), "auto_apply": bool(doc.get("auto_apply")),
+            "breaches": doc.get("breaches") or [],
+            "channels": chans,
+            "cal_trend": {"min_days": ct.get("min_days"),
+                          "channels": {ch: {k: (ctc.get(ch) or {}).get(k)
+                                            for k in ("n_days", "ready", "delta", "mean_gap",
+                                                      "gap_first", "gap_last")}
+                                       for ch in ctc}},
+            "cal_readiness": doc.get("cal_readiness"),
+            "prob_hist_days": doc.get("prob_hist_days"),
+            "thresholds": doc.get("thresholds")}
+
+
 def build_html(doc: dict) -> str:
     """offline.json → 单页 HTML（数据内联，移动端优先）。"""
     by = {}
@@ -139,7 +176,7 @@ def build_html(doc: dict) -> str:
 <title>AI+ Core 足球 · 评估旁路诊断</title>
 <style>@@CSS@@</style></head><body>
 <h1>AI+ Core 足球 · 评估旁路诊断</h1>
-<div class="sub">只读旁路（evaluate）：不改生产配置、不出单、不改判定。数据日 @@DATE@@ · 窗口 @@WIN@@</div>
+<div class="sub">只读旁路（evaluate）：不改生产配置、不出单、不改判定。数据日 @@DATE@@ · 窗口 @@WIN@@ · v=@@V@@</div>
 <div class="card">
   <div><span class="badge @@SCLS@@">@@STATUS@@</span>
   <span class="sub"> auto_apply=@@AUTO@@ · history_windows=@@HW@@</span></div>
@@ -175,6 +212,7 @@ def build_html(doc: dict) -> str:
         "@@ECEMIN@@": html.escape(str(th.get("ece_min_n", 200))),
         "@@SER@@": "".join(ser) or "<div class='sub'>暂无 cal 日档</div>",
         "@@MINDAYS@@": str(int(ct.get("min_days") or 3)),
+        "@@V@@": html.escape(_v_of(doc)),
     }
     for k, v in rep.items():
         tpl = tpl.replace(k, v)
@@ -188,8 +226,14 @@ def build(out: Path) -> dict:
     doc = json.loads(OFF.read_text(encoding="utf-8"))
     p = out / "eval.html"
     p.write_text(build_html(doc), encoding="utf-8")
+    # 机读载荷 + 版本戳：dist/pages/data/eval.json（唯一出口，Pages 整站发布）
+    pay = build_payload(doc)
+    jp = out / "data" / "eval.json"
+    jp.parent.mkdir(parents=True, exist_ok=True)
+    jp.write_text(json.dumps(pay, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
     return {"eval_html": True, "bytes": p.stat().st_size, "date": doc.get("date"),
-            "action": doc.get("action"), "auto_apply": doc.get("auto_apply")}
+            "action": doc.get("action"), "auto_apply": doc.get("auto_apply"),
+            "v": pay["v"], "eval_json_bytes": jp.stat().st_size}
 
 
 def main(argv=None) -> int:

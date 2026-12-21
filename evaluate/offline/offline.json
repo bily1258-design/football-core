@@ -10,6 +10,69 @@
    "value": 0.0987
   }
  ],
+ "cal_readiness": {
+  "channels": {
+   "bd": {
+    "date_max": "2026-12-21",
+    "date_min": "2026-12-18",
+    "days": 4,
+    "ready": false,
+    "rows": 229,
+    "test": 229,
+    "train": 0
+   },
+   "hg": {
+    "date_max": "2026-12-21",
+    "date_min": "2026-12-18",
+    "days": 4,
+    "ready": false,
+    "rows": 231,
+    "test": 231,
+    "train": 0
+   },
+   "hk": {
+    "date_max": "2026-12-21",
+    "date_min": "2026-11-22",
+    "days": 29,
+    "ready": true,
+    "rows": 1951,
+    "test": 873,
+    "train": 1078
+   },
+   "jz": {
+    "date_max": "2026-12-21",
+    "date_min": "2026-12-16",
+    "days": 6,
+    "ready": false,
+    "rows": 61,
+    "test": 61,
+    "train": 0
+   },
+   "tg": {
+    "date_max": "2026-12-21",
+    "date_min": "2026-11-22",
+    "days": 29,
+    "ready": true,
+    "rows": 1951,
+    "test": 873,
+    "train": 1078
+   }
+  },
+  "date_max": "2026-12-21",
+  "date_min": "2026-11-22",
+  "days": 29,
+  "min_test": 50,
+  "min_train": 100,
+  "split": "half_days",
+  "test": [
+   "2026-12-07",
+   "2026-12-21"
+  ],
+  "train": [
+   "2026-11-22",
+   "2026-12-06"
+  ]
+ },
  "cal_trend": {
   "channels": {
    "bd": {
@@ -129,7 +192,7 @@
    "n": 2,
    "need_n": 3,
    "rule": "clv_neg_windows",
-   "value": 0.0033,
+   "value": 0.0032,
    "verdict": "insufficient_data"
   },
   {
