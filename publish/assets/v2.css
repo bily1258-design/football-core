@@ -380,7 +380,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .stars em{font-style:normal;font-size:.72rem;color:var(--ink-3);margin-left:3px;font-variant-numeric:tabular-nums}
 
 .badge{
-  position:absolute;right:-5px;top:34px;z-index:2;   /* 下移到对阵行：只压队名, 不压顶部星级/时间 */
+  position:absolute;right:1px;top:34px;z-index:2;   /* 下移到对阵行：只压队名, 不压顶部星级/时间 */
+  /* 2026-12-21 right:-5px → 1px：卡片 overflow:hidden 会把圆章右边切掉 9px（measure_v2_dom 实测卡片自溢）*/
   width:48px;height:48px;border-radius:50%;
   display:grid;place-items:center;
   border:3px solid var(--line-2);color:var(--ink-3);

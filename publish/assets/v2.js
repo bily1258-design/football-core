@@ -17,6 +17,16 @@ const num = v => (v == null || isNaN(v)) ? '—' : Number(v).toFixed(2);
 /* 2026-12-19 盘口符号对齐官方口径：内部「主让为正」→ 展示取负（主让 1 球显示 -1）；数据层不变 */
 const hcTxt = v => { if (v == null || isNaN(v)) return ''; const n = -Number(v); return (n > 0 ? '+' : '') + (n % 1 === 0 ? n.toFixed(0) : String(n)); };
 const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+/* 2026-12-21 编号槽位跨频道合并：同一场在 bd/jz 各有自己的号（bn=北单号、jzno=竞彩编号
+   周一001 由后端 sales_day 12:00 分界算出）。槽位只出一个：
+   竞足 tab 出竞彩编号（旧取值先 bn 后 jn，会让竞足行显示北单号）；
+   概览(ov) 一行含全部频道 → 两个号合并成一个槽位；其它频道按 北单号 → 竞彩编号 兜底。 */
+function noOf(r) {
+  const bn = r.bn || '', jz = r.jzno || r.jn || '';
+  if (ST.ch === 'jz') return jz;
+  if (ST.ch === 'ov') return [bn, jz].filter(Boolean).join(' / ');
+  return bn || jz;
+}
 
 const CH = {
   bd: { key: 'bd', name: '北单', label: '北单让球胜平负', note: '北单三向盘 · 主赢盘 / 走盘 / 客赢盘（后端换算）', dirs: ['主', '走', '客'] },
@@ -590,7 +600,7 @@ function cardHTML(r) {
   return `<article class="card${watched ? ' watch' : ''}" data-id="${esc(r.id)}" data-badge="${badge}"${watched ? ` data-watch="1" title="观望：本频道与其他频道胜负方向矛盾(一致度 ${r.cns})，本次不推荐、不成票"` : ''} tabindex="0" role="button" aria-label="${esc(r.h)} 对 ${esc(r.a)}，查看 AI 推演">
     <div class="card-top">
       <button class="fav ${favOn}" data-fav="${esc(r.id)}" aria-label="关注">★</button>
-      <span class="no">${esc(r.bn || r.jn || '')}</span>
+      <span class="no">${esc(noOf(r))}</span>
       <span class="league">${esc(r.lg || '')}</span>
       ${watched ? '<span class="wtag">观望</span>' : ''}
       ${statusHTML(isFin(r))}
@@ -916,7 +926,7 @@ function renderOverviewTable() {
         + `</span></div>`;
     };
     return `<article class="card ov-row" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="${esc(r.h)} 对 ${esc(r.a)}，查看 AI 推演" style="padding:12px 14px">
-      <div class="card-top"><span class="no">${esc(r.bn || r.jn || '')}</span><span class="league">${esc(r.lg || '')}</span>${statusHTML(isFin(r))}<span class="time">${dispTime(r.t)}</span></div>
+      <div class="card-top"><span class="no">${esc(noOf(r))}</span><span class="league">${esc(r.lg || '')}</span>${statusHTML(isFin(r))}<span class="time">${dispTime(r.t)}</span></div>
       <div class="fixture"><div class="side home"><b>${esc(r.h)}</b></div>${scoreHTML(r)}<div class="side away"><b>${esc(r.a)}</b></div></div>
       <div class="ov-grid">
         ${cell('bd', bd)}${cell('hg', hg)}${cell('jz', jz)}${cell('hk', hk)}

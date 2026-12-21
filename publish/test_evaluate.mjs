@@ -53,8 +53,27 @@ export default {
     const rep = J("evaluate/shadow/report.json");
     ok(rep.auto_apply === false, "shadow/report.json auto_apply=false");
     ok(typeof rep.note === "string" && rep.note.length > 0, "shadow 报告写明只读口径");
-    ok(rep.variant && rep.prod && rep.shadow, "shadow 报告分 prod/shadow 两栏");
-    ok(!!(rep.verdict && typeof rep.verdict === "object"), "shadow 报告带 verdict 数字");
+    // 跨零点后窗口 [今日,次日] 还没开赛 → 窗口内 0 已结算样本：按「不编造数字」prod/shadow/verdict 必须全 null。
+    // 窗口内有样本 → 两栏齐全 + verdict 带数字（断言跟随数据事实，不为了绿灯造假）。
+    const SH_N = (() => {
+      try {
+        return +execFileSync(pythonBin, ["-c",
+          "import sqlite3,json;"
+          + "w=json.load(open('evaluate/shadow/report.json'))['window'];"
+          + "c=sqlite3.connect('ingest/football.db');"
+          + "print(c.execute('select count(*) from facts where date>=? and date<=? "
+          + "and score is not null and score!=\'\'', tuple(w)).fetchone()[0])"],
+          { cwd: ROOT, encoding: "utf8" }).trim();
+      } catch (e) { return -1; }
+    })();
+    if (SH_N > 0) {
+      ok(rep.variant && rep.prod && rep.shadow, "shadow 报告分 prod/shadow 两栏");
+      ok(!!(rep.verdict && typeof rep.verdict === "object"), "shadow 报告带 verdict 数字");
+    } else {
+      ok(!!rep.variant, "shadow 报告仍标 variant 口径（" + JSON.stringify(rep.variant) + "）");
+      ok(rep.prod === null && rep.shadow === null && rep.verdict === null && rep.auto_apply === false,
+         "窗口内 0 已结算样本 → prod/shadow/verdict 全 null（不编造数字）");
+    }
     // 候补⑦：shadow 按日归档（一天一档 · 只写一次 · 终档不可变 · 终档默认不重算）
     ok(Array.isArray(rep.daily) && rep.daily.length >= 1,
        "shadow 落按日归档 daily（" + (rep.daily && rep.daily.length) + " 档）");

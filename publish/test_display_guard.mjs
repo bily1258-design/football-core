@@ -2,7 +2,10 @@
 // ① 同一 fid 在多个日档快照里各有一份 → 逐日表跨日重复展示；
 //    run_pipeline._dedup_facts 必须去重（已有比分 > 日期更晚 > 靠后），且输出顺序稳定；
 // ② 已完场有比分但 ★0 观望（深盘/低置信按口径不判）→ 卡片不能只留空白，
-//    必须出「观望 · 不计判定」章（isObs / badgeHTML('obs') / 抽屉命中核对文案）。
+//    必须出「观望 · 不计判定」章（isObs / badgeHTML('obs') / 抽屉命中核对文案）；
+// ③ 卡片编号原取 r.bn || r.jn → 两号同存的场次在竞足 tab 显示北单号。修法：竞足行自带
+//    jzno = _CN_WD[销售日星期] + 3 位编号（fmt.sales_day 12:00 分界），槽位按 tab 取号，
+//    ov（跨频道）合并成「北单号 / 竞彩号」。
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -56,6 +59,65 @@ export default {
     ok(/★0 观望 · 不计判定（不计入战绩）/.test(js), "抽屉命中核对写明 ★0 观望不计判定");
     ok(/function badgeOf\(b\) \{\s*\n\s*if \(!b \|\| b\.hit == null\) return 'wait';/.test(js),
       "badgeOf 口径未改（hit=null 仍不伪造命中/未中）");
+
+    // ③ 编号口径（2026-12-21 用户定）：卡片编号原 r.bn || r.jn → 竞足 tab 出北单号。
+    //    修法：竞足行自带 jzno（销售日星期 + 3 位编号），槽位按当前 tab 取号，ov 跨频道合并。
+    const fmtpy = readFileSync(P("compute", "predict", "fmt.py"), "utf8");
+    ok(/^SALES_CUTOFF_H = 12$/m.test(fmtpy), "fmt.py 销售日分界 12:00 单点常量");
+    ok(/_CN_WD = \("周一", "周二", "周三", "周四", "周五", "周六", "周日"\)/.test(fmtpy),
+      "_CN_WD 周一→周日 顺序（Monday=0）");
+    ok(/def sales_day\(date: str, match_time: str\)/.test(fmtpy),
+      "sales_day(date, match_time)：跨日场归前一日");
+    ok(/def jz_no\(jn: str, date: str, match_time: str\)/.test(fmtpy),
+      "jz_no：源 jn 只取编号数字，星期一律按销售日重算");
+    const chpy = readFileSync(P("compute", "predict", "channels.py"), "utf8");
+    ok(/"jzno": fmt\.jz_no\(jn, fact\.get\("date"\)/.test(chpy),
+      "channels.display 出 jzno（与 bn/jn 同层）");
+    const gv = readFileSync(P("publish", "gen_v2.py"), "utf8");
+    ok(/"jzno": disp\.get\("jzno"\) or "",/.test(gv), "gen_v2 把 jzno 透传到前端行");
+    ok(/if \(ST\.ch === 'jz'\) return jz;/.test(js), "竞足 tab 取竞彩号（不再显示北单号）");
+    ok(/if \(ST\.ch === 'ov'\) return \[bn, jz\]\.filter\(Boolean\)\.join\(' \/ '\);/.test(js),
+      "ov 跨频道槽位合并：北单号 / 竞彩号");
+    ok(!/r\.bn \|\| r\.jn/.test(js), "旧的 r.bn || r.jn 取值已全部下线");
+    ok(!/esc\(r\.bn \|\|/.test(js), "卡片编号槽位两处均走 noOf(r)");
+
+    // 数据层：竞足场必须有 jzno，且格式恒为 周X + 3 位
+    const PYJ = `
+import json, re
+d = json.load(open(${JSON.stringify(P("dist", "predictions.json"))}))
+pr = d["predictions"]
+fmt_ok = re.compile(r"^周[一二三四五六日]\\d{3}$")
+have_jn = [p for p in pr if (p.get("display") or {}).get("jn")]
+jz_rows = [p for p in pr if "jz" in (p.get("channels") or {})]
+print("jz_rows", len(jz_rows))
+print("jz_rows_with_jzno", sum(1 for p in jz_rows if (p.get("display") or {}).get("jzno")))
+print("jn_rows", len(have_jn))
+print("jn_rows_with_jzno", sum(1 for p in have_jn if (p.get("display") or {}).get("jzno")))
+print("bad_format", sum(1 for p in pr if (p.get("display") or {}).get("jzno")
+      and not fmt_ok.match(p["display"]["jzno"])))
+both = [p for p in pr if (p.get("display") or {}).get("bn") and (p.get("display") or {}).get("jn")]
+print("both_bn_jn", len(both))
+`;
+    const J_OUT = execFileSync("python3", ["-c", PYJ], { encoding: "utf8" });
+    const num = (k) => { const m = J_OUT.match(new RegExp(k + " ([0-9]+)")); return m ? +m[1] : -1; };
+    ok(num("jz_rows") > 0 && num("jz_rows") === num("jz_rows_with_jzno"),
+      "竞足场（渠道 jz）100% 带 jzno（" + num("jz_rows") + " 场）");
+    ok(num("jn_rows") === num("jn_rows_with_jzno"), "有竞彩编号的场次 100% 出 jzno");
+    ok(num("bad_format") === 0, "jzno 格式恒为 周X + 3 位数字");
+    ok(num("both_bn_jn") > 0, "确有两号同存的场次（竞足 tab 曾显示北单号）");
+
+    // ④ 移动端断点与溢出检测工具在位（用户定的验收手段）
+    const css = readFileSync(P("publish", "assets", "v2.css"), "utf8");
+    ok(/\.grid\{[^}]*grid-template-columns:1fr;/.test(css.replace(/\s+/g, "")) ||
+       /grid-template-columns:1fr/.test(css), "移动端（默认）卡片单列 1fr");
+    ok(/\.side b\{[^}]*nowrap/.test(css.replace(/\s+/g, "")) || /white-space:nowrap/.test(css),
+      "队名单行 nowrap");
+    ok(/text-overflow:ellipsis/.test(css), "队名超长走省略号（截断兜底）");
+    const mdom = readFileSync(P("publish", "measure_v2_dom.py"), "utf8");
+    ok(/documentElement\.scrollWidth/.test(mdom) && /scrollWidth > b\.clientWidth/.test(mdom),
+      "measure_v2_dom.py：横向溢出 + seg 队名 ellipsis 双检测");
+    ok(/inScroller/.test(mdom), "横向滚动容器（tab 条）内的超宽不算溢出");
+    ok(/if mobile and v\["cols"\] > 1:/.test(mdom), "移动端非单列判失败");
 
     return { passed: total - failures.length, total, failures };
   },

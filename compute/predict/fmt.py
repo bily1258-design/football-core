@@ -4,6 +4,8 @@
   * handicap_body(h)：canonical 让球（主让为正）→ 中文盘口名（不带让/受让前缀）
   * handicap_cn(h)：带前缀（让X / 受让X / 平手）
   * win_day(date, match_time)：硬护栏 winDayOf = 10:00 ~ 次日 10:00 归属日
+  * sales_day(date, match_time)：销售日 12:00 分界（跨日场归前一日）
+  * jz_no(jn, date, match_time)：竞彩编号 = 销售日星期 + 3 位编号
   * hhmm(match_time)：比赛时间 HH:MM
 """
 from __future__ import annotations
@@ -65,3 +67,41 @@ def win_day(date: str, match_time: str) -> str:
         return (datetime.strptime(date, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
     except ValueError:
         return date
+
+
+SALES_CUTOFF_H = 12
+_CN_WD = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+
+
+def sales_day(date: str, match_time: str) -> str:
+    """销售日：12:00 分界 —— 12:00 之前开赛（跨日场）归前一日。"""
+    if not date:
+        return ""
+    t = hhmm(match_time) or ""
+    try:
+        hour = int(t.split(":")[0]) if ":" in t else SALES_CUTOFF_H
+    except ValueError:
+        hour = SALES_CUTOFF_H
+    try:
+        d = datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        return date
+    if hour < SALES_CUTOFF_H:
+        d -= timedelta(days=1)
+    return d.strftime("%Y-%m-%d")
+
+
+def jz_no(jn: str, date: str, match_time: str) -> str:
+    """竞彩编号「周一001」：星期一律按 sales_day() 重算，源编号只取数字部分。
+
+    源的 jn 自带星期前缀但那是抓取时的口径，12:00 分界下会错（跨日场归前一日）。
+    """
+    num = "".join(ch for ch in (jn or "") if ch.isdigit())
+    if not num:
+        return ""
+    sd = sales_day(date, match_time)
+    try:
+        wd = _CN_WD[datetime.strptime(sd, "%Y-%m-%d").weekday()]
+    except ValueError:
+        return jn or ""
+    return wd + (num if len(num) >= 3 else num.zfill(3))

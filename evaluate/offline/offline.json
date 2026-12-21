@@ -5,64 +5,64 @@
  "cal_readiness": {
   "channels": {
    "bd": {
-    "date_max": "2026-12-21",
+    "date_max": "2026-12-22",
     "date_min": "2026-12-18",
-    "days": 4,
+    "days": 5,
     "ready": false,
-    "rows": 178,
-    "test": 178,
+    "rows": 185,
+    "test": 185,
     "train": 0
    },
    "hg": {
-    "date_max": "2026-12-21",
+    "date_max": "2026-12-22",
     "date_min": "2026-12-18",
-    "days": 4,
+    "days": 5,
     "ready": false,
-    "rows": 178,
-    "test": 178,
+    "rows": 185,
+    "test": 185,
     "train": 0
    },
    "hk": {
-    "date_max": "2026-12-21",
+    "date_max": "2026-12-22",
     "date_min": "2026-11-22",
-    "days": 29,
+    "days": 30,
     "ready": true,
-    "rows": 1898,
-    "test": 820,
-    "train": 1078
+    "rows": 1905,
+    "test": 780,
+    "train": 1125
    },
    "jz": {
-    "date_max": "2026-12-21",
+    "date_max": "2026-12-22",
     "date_min": "2026-12-16",
-    "days": 6,
+    "days": 7,
     "ready": false,
-    "rows": 56,
-    "test": 56,
+    "rows": 60,
+    "test": 60,
     "train": 0
    },
    "tg": {
-    "date_max": "2026-12-21",
+    "date_max": "2026-12-22",
     "date_min": "2026-11-22",
-    "days": 29,
+    "days": 30,
     "ready": true,
-    "rows": 1898,
-    "test": 820,
-    "train": 1078
+    "rows": 1905,
+    "test": 780,
+    "train": 1125
    }
   },
-  "date_max": "2026-12-21",
+  "date_max": "2026-12-22",
   "date_min": "2026-11-22",
-  "days": 29,
+  "days": 30,
   "min_test": 50,
   "min_train": 100,
   "split": "half_days",
   "test": [
-   "2026-12-07",
-   "2026-12-21"
+   "2026-12-08",
+   "2026-12-22"
   ],
   "train": [
    "2026-11-22",
-   "2026-12-06"
+   "2026-12-07"
   ]
  },
  "cal_trend": {
@@ -72,13 +72,17 @@
     "first": "2026-12-21",
     "gap_first": 0.0562,
     "gap_last": 0.0562,
-    "last": "2026-12-21",
+    "last": "2026-12-22",
     "mean_gap": 0.0562,
-    "n_days": 1,
+    "n_days": 2,
     "ready": false,
     "series": [
      [
       "2026-12-21",
+      0.0562
+     ],
+     [
+      "2026-12-22",
       0.0562
      ]
     ]
@@ -88,30 +92,38 @@
     "first": "2026-12-21",
     "gap_first": -0.0545,
     "gap_last": -0.0545,
-    "last": "2026-12-21",
+    "last": "2026-12-22",
     "mean_gap": -0.0545,
-    "n_days": 1,
+    "n_days": 2,
     "ready": false,
     "series": [
      [
       "2026-12-21",
       -0.0545
+     ],
+     [
+      "2026-12-22",
+      -0.0545
      ]
     ]
    },
    "hk": {
-    "delta": 0.0,
+    "delta": -0.0025,
     "first": "2026-12-21",
     "gap_first": -0.0243,
-    "gap_last": -0.0243,
-    "last": "2026-12-21",
-    "mean_gap": -0.0243,
-    "n_days": 1,
+    "gap_last": -0.0268,
+    "last": "2026-12-22",
+    "mean_gap": -0.0255,
+    "n_days": 2,
     "ready": false,
     "series": [
      [
       "2026-12-21",
       -0.0243
+     ],
+     [
+      "2026-12-22",
+      -0.0268
      ]
     ]
    },
@@ -120,46 +132,54 @@
     "first": "2026-12-21",
     "gap_first": 0.1451,
     "gap_last": 0.1451,
-    "last": "2026-12-21",
+    "last": "2026-12-22",
     "mean_gap": 0.1451,
-    "n_days": 1,
+    "n_days": 2,
     "ready": false,
     "series": [
      [
       "2026-12-21",
       0.1451
+     ],
+     [
+      "2026-12-22",
+      0.1451
      ]
     ]
    },
    "tg": {
-    "delta": 0.0,
+    "delta": 0.0014,
     "first": "2026-12-21",
     "gap_first": 0.0436,
-    "gap_last": 0.0436,
-    "last": "2026-12-21",
-    "mean_gap": 0.0436,
-    "n_days": 1,
+    "gap_last": 0.045,
+    "last": "2026-12-22",
+    "mean_gap": 0.0443,
+    "n_days": 2,
     "ready": false,
     "series": [
      [
       "2026-12-21",
       0.0436
+     ],
+     [
+      "2026-12-22",
+      0.045
      ]
     ]
    }
   },
-  "days": 2,
+  "days": 3,
   "min_days": 3
  },
- "date": "2026-12-21",
- "history_windows": 2,
+ "date": "2026-12-22",
+ "history_windows": 3,
  "prob_hist_compacted": {
   "days": 0,
   "months": 0,
   "removed": 0
  },
- "prob_hist_days": 29,
- "prob_hist_wrote": 0,
+ "prob_hist_days": 30,
+ "prob_hist_wrote": 1,
  "rule": "四条自动下线规则只报警不停频道（auto_apply 由人打开）；样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积；warn_only 频道（tg）只报 warn 不进 breaches/action，照发；auto_apply=true 时停频道由 compute.settings.channel_enabled 读 breaches 生效",
  "star_rates_window": {
   "days": 31,
@@ -181,11 +201,11 @@
   {
    "channel": "hk",
    "consec_neg": 0,
-   "n": 2,
-   "need_n": 3,
+   "n": 3,
    "rule": "clv_neg_windows",
-   "value": 0.0039,
-   "verdict": "insufficient_data"
+   "threshold": 0.0,
+   "value": 0.004,
+   "verdict": "ok"
   },
   {
    "channel": "tg",
@@ -222,21 +242,21 @@
   {
    "bias": "under",
    "channel": "hk",
-   "gap": -0.0243,
-   "n": 1744,
+   "gap": -0.0268,
+   "n": 1637,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0292,
+   "value": 0.0321,
    "verdict": "ok"
   },
   {
    "bias": "over",
    "channel": "tg",
-   "gap": 0.0436,
-   "n": 1889,
+   "gap": 0.045,
+   "n": 1772,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0436,
+   "value": 0.045,
    "verdict": "ok"
   },
   {
@@ -493,23 +513,23 @@
   },
   {
    "channel": "hk",
-   "n": 2,
-   "need_n": 3,
+   "n": 3,
    "rule": "thr_dispersion",
+   "threshold": 0.12,
    "value": 0.0798,
-   "verdict": "insufficient_data"
+   "verdict": "ok"
   },
   {
    "channel": "tg",
-   "n": 2,
-   "need_n": 3,
+   "n": 3,
    "rule": "thr_dispersion",
+   "threshold": 0.12,
    "value": 0.0036,
-   "verdict": "insufficient_data"
+   "verdict": "ok"
   },
   {
    "channel": "hg",
-   "n": 1,
+   "n": 2,
    "need_n": 3,
    "rule": "thr_dispersion",
    "value": 0.0,
@@ -532,11 +552,11 @@
    "verdict": "insufficient_data"
   }
  ],
- "warmup": true,
- "warmup_note": "窗口不足 3 档：① CLV 连续负、④ 阈值离散度仍无法判定，此时的 ok/insufficient_data 不代表规则通过",
+ "warmup": false,
+ "warmup_note": "已过热身期",
  "warnings": [],
  "window": [
-  "2026-11-22",
-  "2026-12-22"
+  "2026-11-23",
+  "2026-12-23"
  ]
 }

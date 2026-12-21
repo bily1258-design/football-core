@@ -224,6 +224,7 @@ def build(pred_doc, ledger=None, parlay_doc=None, rules=None):
             "sc": (dbs.get(str(r.get("fid") or "")) or disp.get("sc") or ""),
             "bn": disp.get("bn") or "",
             "jn": disp.get("jn") or "",
+            "jzno": disp.get("jzno") or "",
             "pred": pred,
             "pp": pp,
             "od": od,

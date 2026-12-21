@@ -31,6 +31,7 @@ def display(fact):
     ids = fact.get("ids") or {}
     ah = m.get("ah") or {}
     hcap = ah.get("handicap")
+    jn = ids.get("jingcai_no") or ""
     return {
         "t": fmt.hhmm(fact.get("match_time") or ""),
         "sd": fmt.win_day(fact.get("date") or "", fact.get("match_time") or ""),
@@ -39,7 +40,9 @@ def display(fact):
         "a": fact.get("away") or "",
         "sc": fact.get("score") or "",
         "bn": ids.get("beidan_no") or "",
-        "jn": ids.get("jingcai_no") or "",
+        "jn": jn,
+        # 2026-12-21 竞足行自己的编号：星期按 sales_day(12:00 分界) 重算，不再借北单号
+        "jzno": fmt.jz_no(jn, fact.get("date") or "", fact.get("match_time") or ""),
         "od": (m.get("1x2") or {}).get("odds") or [],
         # 竞彩官方赔率：jod=0 盘胜平负 [胜,平,负]；jrd=让球胜平负（对应 markets.jz.handicap）
         "jod": (m.get("jz") or {}).get("odds") or [],
