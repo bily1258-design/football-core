@@ -361,6 +361,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   background:var(--surface-3);color:var(--ink-2);
   padding:3px 7px;border-radius:5px;flex:none;
 }
+/* 2026-12-22 空编号槽（HKJC/总进球留空、或无北单竞彩编号的场次）整块不渲染，避免留空药丸 */
+.no:empty{display:none}
 .league{font-weight:800;font-size:.78rem;color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 观望: 各频道胜负方向互相矛盾 -> 后端 cns<0.6, 不推荐/不成票, 仅标记沉底 */
 .wtag{flex:none;font-size:.72rem;font-weight:800;letter-spacing:.04em;color:#8a6d3b;background:#fdf3dd;border:1px solid #f0dcae;border-radius:999px;padding:1px 7px}

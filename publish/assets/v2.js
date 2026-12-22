@@ -20,9 +20,12 @@ const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'
 /* 2026-12-21 编号槽位跨频道合并：同一场在 bd/jz 各有自己的号（bn=北单号、jzno=竞彩编号
    周一001 由后端 sales_day 12:00 分界算出）。槽位只出一个：
    竞足 tab 出竞彩编号（旧取值先 bn 后 jn，会让竞足行显示北单号）；
-   概览(ov) 一行含全部频道 → 两个号合并成一个槽位；其它频道按 北单号 → 竞彩编号 兜底。 */
+   概览(ov) 一行含全部频道 → 两个号合并成一个槽位；其它频道按 北单号 → 竞彩编号 兜底。
+   2026-12-22 用户拍板：HKJC(自身只抓赔率、无编号)与总进球页编号槽留空，
+   不再兜底显示同一场的北单号/竞彩编号（.no:empty 由 CSS 隐藏，不留空药丸）。 */
 function noOf(r) {
   const bn = r.bn || '', jz = r.jzno || r.jn || '';
+  if (ST.ch === 'hk' || ST.ch === 'tg') return '';
   if (ST.ch === 'jz') return jz;
   if (ST.ch === 'ov') return [bn, jz].filter(Boolean).join(' / ');
   return bn || jz;
@@ -966,7 +969,7 @@ function drawerHTML(r) {
     ? `<div class="cum-line" style="color:#8a6d3b">观望场次：本频道与其他频道胜负方向矛盾（一致度 ${r.cns}，低于本频道门槛），该频道<b>不推荐、不进串关票</b>；实测该子集命中率显著低于频道均值，故仅留档核对。</div>`
     : '';
   let body = `<div class="d-fixture">${esc(r.h)} <span>${score ? score[0] + '-' + score[1] : 'vs'}</span> ${esc(r.a)}</div>
-    <div class="d-sub">${esc(r.lg || '')}${r.bn ? ' · 北单 ' + esc(r.bn) : ''}${r.jn ? ' · 竞彩 ' + esc(r.jn) : ''} · ${esc(r.d || '')} ${dispTime(r.t)} · ${isFin(r) ? '已完场' : '待开赛'} · ${esc(chObj.name || '')}独立口径</div>
+    <div class="d-sub">${esc(r.lg || '')}${(cur === 'hk' || cur === 'tg') ? '' : (r.bn ? ' · 北单 ' + esc(r.bn) : '') + (r.jn ? ' · 竞彩 ' + esc(r.jn) : '')} · ${esc(r.d || '')} ${dispTime(r.t)} · ${isFin(r) ? '已完场' : '待开赛'} · ${esc(chObj.name || '')}独立口径</div>
     ${wnote}
     <div class="detail-meta">${b.ht ? '盘口 ' + esc(b.ht) : (b.h != null ? '盘口 ' + sgnHcap(b.h) : '无盘口')}${r.lam != null ? ' · λ ' + num(r.lam) : ''}${r.od && r.od.length === 3 ? ' · 欧赔 ' + r.od.map(num).join(' / ') : ''}</div>
 
