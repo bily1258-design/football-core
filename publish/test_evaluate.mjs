@@ -62,7 +62,7 @@ export default {
           + "w=json.load(open('evaluate/shadow/report.json'))['window'];"
           + "c=sqlite3.connect('ingest/football.db');"
           + "print(c.execute('select count(*) from facts where date>=? and date<=? "
-          + "and score is not null and score!=\'\'', tuple(w)).fetchone()[0])"],
+          + "and score is not null and length(score)>0', tuple(w)).fetchone()[0])"],
           { cwd: ROOT, encoding: "utf8" }).trim();
       } catch (e) { return -1; }
     })();

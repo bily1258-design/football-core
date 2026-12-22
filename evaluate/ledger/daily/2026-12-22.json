@@ -1,152 +1,100 @@
 {
  "by_channel_star": {
-  "bd": {
+  "hk": {
    "star1": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
+    "hit": 1,
+    "hit_rate": 0.5,
+    "miss": 1,
+    "n": 2,
+    "pending": 0,
     "push": 0
    },
    "star2": {
-    "hit": 0,
-    "hit_rate": null,
+    "hit": 1,
+    "hit_rate": 1.0,
     "miss": 0,
-    "n": 0,
-    "pending": 1,
+    "n": 1,
+    "pending": 0,
     "push": 0
    },
    "star3": {
-    "hit": 0,
-    "hit_rate": null,
+    "hit": 1,
+    "hit_rate": 1.0,
     "miss": 0,
-    "n": 0,
-    "pending": 2,
-    "push": 0
-   },
-   "star4": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
+    "n": 1,
+    "pending": 0,
     "push": 0
    },
    "star5": {
-    "hit": 0,
-    "hit_rate": null,
+    "hit": 3,
+    "hit_rate": 1.0,
     "miss": 0,
-    "n": 0,
-    "pending": 1,
-    "push": 0
-   }
-  },
-  "hg": {
-   "star1": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 4,
-    "push": 0
-   }
-  },
-  "hk": {
-   "star1": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 2,
-    "push": 0
-   },
-   "star2": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
-    "push": 0
-   },
-   "star4": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
-    "push": 0
-   },
-   "star5": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 3,
+    "n": 3,
+    "pending": 0,
     "push": 0
    }
   },
   "jz": {
    "star1": {
     "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
+    "hit_rate": 0.0,
+    "miss": 1,
+    "n": 1,
+    "pending": 0,
     "push": 0
    },
-   "star2": {
-    "hit": 0,
-    "hit_rate": null,
+   "star3": {
+    "hit": 1,
+    "hit_rate": 1.0,
     "miss": 0,
-    "n": 0,
-    "pending": 1,
+    "n": 1,
+    "pending": 0,
     "push": 0
    },
    "star4": {
     "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
+    "hit_rate": 0.0,
+    "miss": 1,
+    "n": 1,
+    "pending": 0,
     "push": 0
    }
   },
   "tg": {
    "star1": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 5,
+    "hit": 2,
+    "hit_rate": 0.4,
+    "miss": 3,
+    "n": 5,
+    "pending": 0,
     "push": 0
    },
    "star2": {
     "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
+    "hit_rate": 0.0,
+    "miss": 1,
+    "n": 1,
+    "pending": 0,
     "push": 0
    },
    "star5": {
     "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 1,
+    "hit_rate": 0.0,
+    "miss": 1,
+    "n": 1,
+    "pending": 0,
     "push": 0
    }
   }
  },
  "date": "2026-12-22",
- "final": false,
- "pending": 27,
+ "final": true,
+ "pending": 0,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
  "rule_version": "3.42.0",
- "settled": 0,
+ "settled": 17,
  "watermark": {
-  "built_at": "2026-12-22 00:29:53",
+  "built_at": "2026-12-22 10:10:42",
   "dates": [
    "2026-12-22",
    "2026-12-23"

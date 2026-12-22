@@ -35,21 +35,33 @@ def leg_ok(rec) -> tuple[bool, str]:
     return True, ""
 
 
+def leg_sales_day(date, disp):
+    """腿的销售日：12:00 分界（跨日场归前一日），口径唯一来源 fmt.sales_day。"""
+    from compute.predict.fmt import sales_day
+
+    t = ((disp or {}).get("t") or "")
+    return sales_day(date or "", t)
+
+
 def build_legs(preds, min_date=None):
     """preds: pipeline 输出列表 → 可下腿（含排除原因统计）。
 
-    min_date：只收该销售日及以后的腿（预测窗口已放宽到近 30 天，
-    历史日只用于展示命中，不得再进组串）。
+    min_date：只收该**比赛日**及以后的腿（预测窗口已放宽到近 30 天，
+    历史日只用于展示命中，不得再进组串）。这里按开球日筛、票面分组按销售日：
+    生产链 min_date=今天，而今天凌晨开球的场次属前一销售日——若也按销售日筛
+    会把当日全部腿剔空（legs_ok=0）。错日的腿会落到更早的销售日组，
+    by_channel 只出最新销售日 → 不进票（不会成错票）。
     """
     legs, dropped = [], {}
     for p in preds:
-        if min_date and (p.get("date") or "") < str(min_date):
-            continue
         for ch, rec in (p.get("channels") or {}).items():
             r = dict(rec)
             r["fid"] = p.get("fid")
             r["date"] = p.get("date")
             r["disp"] = p.get("display") or {}   # 展示层字段带下去，by_channel 出票视图要用
+            if min_date and (r["date"] or "") < str(min_date):
+                continue
+            r["sd"] = leg_sales_day(r["date"], r["disp"])   # 销售日（票面分组口径）
             ok, why = leg_ok(r)
             if ok:
                 legs.append(r)
@@ -108,20 +120,31 @@ def leg_view(r):
             "sp": sp, "hit": None}
 
 
+def _leg_sd(r):
+    """腿的销售日（12:00 分界）；老数据没有 sd 时回落到开球日。"""
+    return r.get("sd") or r.get("date")
+
+
 def by_channel(legs, sizes=(3, 4), cap=8, top=5, day=None):
     """按频道出票：每频道留概率最高的 cap 条腿，做 3串1/4串1，按联合覆盖排序取前 top 张。
 
-    票面只收**同一销售日**的腿——跨日混合的票在前端「销售日」口径下是错票。
-    不传 day 时**每频道各取自己最新的一天**：频道间销售日不同（北单腿常落在前一天，
+    票面只收**同一销售日（12:00 分界）**的腿——跨日混合的票在前端「销售日」口径下是错票。
+    分组用销售日而非开球日：同一销售日含次日凌晨场，按开球日分会把一张票拆成两半。
+    不传 day 时**每频道各取自己最新的一个销售日**：频道间销售日不同（北单腿常落在前一天，
     hk/jz 有次日腿），用全局 max 会把某频道的腿整天滤空、误显示 0 腿。
+
+    node.sales_date = 销售日（分组口径）；node.date 保留腿的最大**开球日**
+    （凌晨场落在销售日次日，前端据此出「含 MM-DD 凌晨场」文案）。
     """
     out = {}
     for ch in ("jz", "bd", "hg", "hk"):
-        mine = [r.get("date") for r in legs if r.get("channel") == ch and r.get("date")]
+        mine = [_leg_sd(r) for r in legs if r.get("channel") == ch and _leg_sd(r)]
         d = day or (max(mine) if mine else None)
-        ls = sorted([r for r in legs if r.get("channel") == ch and (d is None or r.get("date") == d)],
+        ls = sorted([r for r in legs if r.get("channel") == ch and (d is None or _leg_sd(r) == d)],
                     key=lambda r: -float(r.get("prob") or 0))[:cap]
-        node = {"n_legs": len(ls), "date": d, "legs": [leg_view(r) for r in ls], "sizes": {}}
+        node = {"n_legs": len(ls),
+                "date": (max([r.get("date") for r in ls if r.get("date")]) if ls else None),
+                "sales_date": d, "legs": [leg_view(r) for r in ls], "sizes": {}}
         for size in sizes:
             combos = []
             for combo in combinations(ls, size):

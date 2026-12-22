@@ -1755,11 +1755,11 @@
   },
   "2026-12-22": {
    "file": "matches_20261222.json",
-   "sha256": "189f9405ff9ab28975dd1c0055ff662bb9c44cf5046411cc27eacc2e4dafadf0",
+   "sha256": "ffeaa0e5fc806dcd6084089c7957d850971184aa5a541d70d80336c95a8f5466",
    "n": 7,
    "watermark": {
     "source": "net",
-    "built_at": "2026-12-22 00:29:53",
+    "built_at": "2026-12-22 10:10:42",
     "dates": [
      "2026-12-22",
      "2026-12-23"
@@ -1768,6 +1768,22 @@
     "scope": "rebuilt_dates"
    },
    "written_at": "2026-12-19 11:13:36"
+  },
+  "2026-12-23": {
+   "file": "matches_20261223.json",
+   "sha256": "f4f8011ea4b7d228d31fae4c90c56eca83f96baa5c912293b920452f38776325",
+   "n": 2,
+   "watermark": {
+    "source": "net",
+    "built_at": "2026-12-22 10:10:42",
+    "dates": [
+     "2026-12-22",
+     "2026-12-23"
+    ],
+    "total_matches": 15,
+    "scope": "rebuilt_dates"
+   },
+   "written_at": "2026-12-22 10:10:47"
   }
  },
  "superseded": [
@@ -3825,6 +3841,11 @@
    "date": "2026-12-22",
    "sha256": "7a78aee65e0e261f9a2bc52b45967480d9940bf7c645f7c233a355a986e8fb05",
    "at": "2026-12-22 00:29:59"
+  },
+  {
+   "date": "2026-12-22",
+   "sha256": "189f9405ff9ab28975dd1c0055ff662bb9c44cf5046411cc27eacc2e4dafadf0",
+   "at": "2026-12-22 10:10:47"
   }
  ]
 }

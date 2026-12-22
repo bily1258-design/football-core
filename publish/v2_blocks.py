@@ -387,11 +387,27 @@ def parlay(ledger, rules):
 
 
 # ── 5. parlay_view：票面视图（数据源 dist/parlay.json 的 by_channel） ──────
+def _sales_day(date, t):
+    """销售日（12:00 分界）——口径唯一来源 compute.predict.fmt.sales_day。"""
+    from compute.predict.fmt import sales_day
+
+    return sales_day(date or "", t or "")
+
+
 def parlay_view(pred_doc, parlay_doc, rules):
     pa = (rules or {}).get("parlay") or {}
     bc = (parlay_doc or {}).get("by_channel") or {}
-    dates = [p.get("date") for p in (pred_doc.get("predictions") or []) if p.get("date")]
-    base_date = max(dates) if dates else None
+    # 销售日（12:00 分界）由 compute 侧 by_channel 分组给定；老 parlay.json 无 sales_date
+    # 时回落 predictions 的销售日 max，再退到最大开球日（不猜、不编）。
+    sds = [((n or {}).get("sales_date") or "") for n in bc.values() if (n or {}).get("sales_date")]
+    if not sds:
+        sds = [((p.get("date") or "") and _sales_day(p.get("date"), (p.get("display") or {}).get("t")))
+               for p in (pred_doc.get("predictions") or [])]
+        sds = [x for x in sds if x]
+    base_date = max(sds) if sds else None
+    if not base_date:
+        dates = [p.get("date") for p in (pred_doc.get("predictions") or []) if p.get("date")]
+        base_date = max(dates) if dates else None
     min_p = pa.get("min_p") or {}
     nodes = {}
     for ch in PARLAY_CH:
@@ -412,6 +428,7 @@ def parlay_view(pred_doc, parlay_doc, rules):
         top = (sizes.get("3", {}).get("tickets") or [None])[0]
         nodes[ch] = {
             "label": LABELS[ch][0], "date": (v.get("date") or base_date),
+            "sales_date": (v.get("sales_date") or v.get("date") or base_date),
             "legs": len(legs), "legs5": sum(1 for l in legs if float(l.get("p") or 0) >= 0.55),
             "tier": None, "gate_p": None, "gate_base_p": None, "gate_n": None,
             "relaxed": False, "min_p": min_p.get(ch),
@@ -422,6 +439,7 @@ def parlay_view(pred_doc, parlay_doc, rules):
         }
     return {"min_star": int(pa.get("min_star") or 0), "sizes": [3, 4], "return_rate": None,
             "base_date": base_date, "today": base_date, "now": base_date, "cur_day": base_date,
+            "sales_cutoff": 12,
             "live": False, "base_total": None, "base_pending": None, "review": None,
             "legs_ok": (parlay_doc or {}).get("n_legs"), "ch": nodes,
             "note": "票面由 compute/predict/parlay.py::by_channel 出，publish 只做形状映射；"
@@ -431,18 +449,25 @@ def parlay_view(pred_doc, parlay_doc, rules):
 def parlay_hist_files(view_doc, generated_at):
     """按销售日切出「该日票面」文件，供前端 data/parlay_hist/<date>.json 回看。
 
-    只搬运不重算：parlay_view.ch 每个频道节点带自己的销售日 date，归到它那天；
-    该日其余频道给空节点（形状与 parlay_view.ch 一致，前端 ch 是整体替换）。
+    只搬运不重算：parlay_view.ch 每个频道节点带自己的**销售日** sales_date
+    （12:00 分界，凌晨场归前一日），归到它那天；该日其余频道给空节点
+    （形状与 parlay_view.ch 一致，前端 ch 是整体替换）。
+    老节点没有 sales_date 时回落它的开球日 date（不猜）。
     """
     nodes = (view_doc or {}).get("ch") or {}
-    dates = sorted({(n or {}).get("date") for n in nodes.values() if (n or {}).get("date")})
+
+    def _day(n):
+        n = n or {}
+        return n.get("sales_date") or n.get("date")
+
+    dates = sorted({_day(n) for n in nodes.values() if _day(n)})
     out = {}
     for d in dates:
         chs = {}
         for ch in PARLAY_CH:
             n = nodes.get(ch) or {}
-            chs[ch] = n if n.get("date") == d else _empty_ch_node(ch, d, n)
-        out[d] = {"date": d, "generated_at": generated_at or "", "sales_cutoff": None,
+            chs[ch] = n if _day(n) == d else _empty_ch_node(ch, d, n)
+        out[d] = {"date": d, "generated_at": generated_at or "", "sales_cutoff": 12,
                   "base_total": None, "base_pending": None, "ch": chs}
     return out
 
@@ -450,10 +475,11 @@ def parlay_hist_files(view_doc, generated_at):
 def _empty_ch_node(ch, d, src=None):
     """该频道该销售日无可成票腿的空节点（展示用，腿数为 0）。"""
     s = src or {}
+    s = dict(s)
     sizes = {k: {"size": int(k), "n": 0, "legs": 0, "first_cover": None, "first_bonus": None,
                  "one_shot": None, "win": None, "loss": None, "pend": 0, "tickets": []}
              for k in ("3", "4")}
-    return {"label": s.get("label") or LABELS[ch][0], "date": d, "legs": 0, "legs5": 0,
+    return {"label": s.get("label") or LABELS[ch][0], "date": d, "sales_date": d, "legs": 0, "legs5": 0,
             "tier": None, "gate_p": s.get("gate_p"), "gate_base_p": s.get("gate_base_p"),
             "gate_n": None, "relaxed": False, "min_p": s.get("min_p"), "sizes": sizes,
             "top5": None, "live": False, "pending": None}

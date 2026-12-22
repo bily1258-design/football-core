@@ -129,10 +129,12 @@ def check(doc: dict, out: Path) -> list[str]:
                 errs.append("v2_day/%s.json 场次数不符" % e["d"])
         if [e["d"] for e in (boot.get("days") or [])] != [e["d"] for e in man.get("days") or []]:
             errs.append("v2_boot.json days 清单与 v2_days.json 不一致")
-    # 串关回看：parlay_view 里出现过的每个销售日都要有对应文件
+    # 串关回看：parlay_view 里出现过的每个**销售日**都要有对应文件
+    #（sales_date = 12:00 分界归日；node.date 是票面开球日，凌晨场会落在次日，不能拿来当档名）
     pv = d2.get("parlay_view") or {}
-    want = sorted({(n or {}).get("date") for n in (pv.get("ch") or {}).values()
-                   if (n or {}).get("date")})
+    want = sorted({((n or {}).get("sales_date") or (n or {}).get("date"))
+                   for n in (pv.get("ch") or {}).values()
+                   if ((n or {}).get("sales_date") or (n or {}).get("date"))})
     for d in want:
         p = out / "data" / "parlay_hist" / ("%s.json" % d)
         if not p.exists():
