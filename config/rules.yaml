@@ -1,6 +1,8 @@
 # config/rules.yaml — 评星 / 同量 / 串关排除 / 观望锁 唯一来源
-version: "3.42.0"
-updated: "2026-12-20"
+version: "3.43.0"
+updated: "2026-12-22"
+# 3.43.0 变更影响：bd / jz 不再产生 ★2 及以上星级（star_cap: 1）→ 两频道从此不进串关高档腿，
+# 只按 ★1 记账；hk / tg / hg 阈值与地板未动。
 
 # ── 概率温度校准（展示与评星口径 = 校准后概率）
 # 数值由 evaluate/backtest/fit_temperature.py 在 2026-07-12~12-17 已完赛样本上按 logloss 网格搜索标定
@@ -21,12 +23,23 @@ cal_t:
 # hg ⚠️ 各档 50~53% = 硬币，搜索无解 → 2026-12-19 已按建议加 star_cap: 1（照常给方向，星数封顶 ★1，不占 ★2 以上名额）。
 # tg 已于 2026-12-19 换成生产量纲 0.707/0.685/0.670/0.641（calibrate_thresholds --channels tg 分位法，07-12~12-19 复算一致）。
 # bd/jz 全窗可评样本只 279 / 48 场（历史缺盘口），阈值不可标定，仅作参照。
+# 2026-12-22 全窗复算（2026-07-12~12-22，10964 场，calibrate_thresholds --archive-daily --date 2026-12-22）：
+#   hk 单调 40.7/52.1/62.9/69.8/83.1，建议切点 0.673/0.581/0.546/0.440 与现阈值同量纲 → 不改。
+#   tg ⚠️ 生产量纲后是**递减**（★1 64.4 > ★2 63.5 > ★3 63.4 > ★4 60.1 > ★5 58.1），不是「旧倒挂已消」：
+#   星越高命中越低，星档对 tg 没有正向区分度（差 6.3pp，中段 ★2/★3 差 0.1pp 全在噪声内）。
+#   建议切点 0.7105/0.6873/0.6695/0.6392 ≈ 现值 → 暂不改阈值；tg 星数目前只能当「覆盖概率档」看，
+#   不能当命中率排序用。tg 已回到 offline.warn_only（★单调 breach 只报 warn 不停频道）。
+#   bd/jz 可评样本只 77 / 77（bd 日档 ★4 n=5、★5 n=15，jz 各档 n<8，全在噪声内）→ 双双加 star_cap: 1，
+#   与 hg 同口径：照常给方向与命中率，星数封顶 ★1，不占 ★2 以上名额、不进串关高档腿。
+#   ⚠️ 注意口径：这是「名额卫生」不是「精度提升」。bd 实测 ★1 33% / ★2 37% / ★3 42% —— ★1 反而是最低档，
+#   封顶 ★1 等于把 bd 记在最差档。理由是 bd/jz 的星档没有可验证的区分度（样本 77 场），
+#   现有差距（33% vs 42%）在 n=77 下不显著；真正的解法是等样本攒够再标定，不是靠封顶。
 stars:
   hk: {type: at_least, table: [[0.638, 5], [0.550, 4], [0.518, 3], [0.423, 2]], floor: 1}
   tg: {type: at_least_cov, table: [[0.707, 5], [0.685, 4], [0.670, 3], [0.641, 2]], floor: 1}
-  jz: {type: at_least, table: [[0.726, 5], [0.679, 4], [0.648, 3], [0.613, 2]], floor: 1}
+  jz: {type: at_least, table: [[0.726, 5], [0.679, 4], [0.648, 3], [0.613, 2]], floor: 1, star_cap: 1}
   hg: {type: at_least, table: [[0.522, 5], [0.515, 4], [0.510, 3], [0.505, 2]], floor: 1, star_cap: 1}
-  bd: {type: quantile, quantiles: [0.85, 0.775, 0.30, 0.05], fallback_cuts: [0.577, 0.542, 0.426, 0.380], floor: 1}
+  bd: {type: quantile, quantiles: [0.85, 0.775, 0.30, 0.05], fallback_cuts: [0.577, 0.542, 0.426, 0.380], floor: 1, star_cap: 1}
 
 # ── 修正项（只降不升）
 adjust:
@@ -86,7 +99,9 @@ offline:
   mono_min_n: 300          # ③ ★单调性：相邻星级两侧各自的最小样本(小窗每档 se≈3~4pp,30 场必被噪声误报)
   mono_channels: [hk, tg, hg, bd, jz]  # ③ 参与判定的频道（tg 也在内：tg 的 ★ 就是覆盖概率档、hit 即覆盖命中，理应单调）
   mono_min_z: 2.0          # ③ 倒挂须两比例 z ≤ -2.0 才算 breach(否则只记 flips_nonsignificant 留痕)
-  warn_only: []            # 只报 warn 不触发下线的频道名单；tg 已按全窗(10899 场)验证单调成立→撤出，与其它频道同权          # ★ 落在这里的频道：③ 只报 warn（severity=warn，不计入 breaches/action）→ 兑现「tg 不单调照发」
+  warn_only: [tg]          # 只报 warn 不触发下线的频道名单；tg 回列：2026-12-22 全窗复算显示 tg 星档是递减倒挂
+                           # （64.4→58.1），此前「全窗验证单调成立」是把递减读成单调，撤回该结论。
+                           # ★ 落在这里的频道：③ 只报 warn（severity=warn，不计入 breaches/action）→ 兑现「tg 不单调照发」
   auto_apply_channel: true # 说明：auto_apply=true 时停频道走 compute.settings.channel_enabled（读 offline.json breach），执行体本身不写生产配置
   thr_dispersion_max: 0.12 # ④ 前向阈值离散度（cuts 跨窗口极大-极差）上限
   thr_min_runs: 3          # ④ 至少跨 3 个窗口才判定

@@ -97,6 +97,9 @@ def main() -> int:
     agg = defaultdict(lambda: {"n": 0, "hit": 0, "push": 0, "miss": 0, "pending": 0})
     day_agg = defaultdict(lambda: defaultdict(
         lambda: {"n": 0, "hit": 0, "push": 0, "miss": 0, "pending": 0}))
+    # 每日落结算的场次 id（去重）：日档漂移判定用「场次集合」比「场数」强，
+    # 单纯数量相等可能掩盖「漏一场又补一场」的真实数据漂移。
+    day_ids = defaultdict(set)
     detail_n = 0
     for r in rows:
         pair = info.get(str(r.get("fid")))
@@ -121,6 +124,7 @@ def main() -> int:
             if db_:
                 db_["n"] += 1
                 db_[res] += 1
+                day_ids[day].add(str(r.get("fid")))
             detail_n += 1
 
     out = {"run_id": pred.get("run_id") or _manifest().get("run_id"),
@@ -158,6 +162,7 @@ def main() -> int:
                                or (out.get("versions") or {}).get("rule_version"),
                "watermark": out.get("watermark"),
                "settled": settled,
+               "settled_ids": sorted(day_ids.get(d, ())),
                "pending": pend,
                "final": final,
                "rule": out["rule"],
@@ -166,12 +171,37 @@ def main() -> int:
         old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
         if old and old.get("final") and not a.rebuild_daily:
             same = old.get("by_channel_star") == dws
-            if not same:
+            # 规则版本变了（如 bd/jz 加 star_cap）→ 星级分布按定义会变，这不是漂移：
+            # 历史日档记录的是当时发出的星，冻结不动；只要结算场数一致就记 rule_changed。
+            old_rv = old.get("rule_version")
+            # 旧档没有 rule_version（迁移前的存量档）时不能当成「规则变了」：那会把
+            # 任何「结算数恰好相同」的真实漂移静默记成 rule_changed。缺版本号按未知处理，
+            # 走严格比对（不一致就进 drift）。
+            rv_changed = bool(old_rv) and old_rv != doc["rule_version"]
+            if old.get("settled_ids") is not None:
+                ids_same = sorted(old["settled_ids"]) == sorted(doc["settled_ids"])
+                id_mode = "ids"
+            else:
+                ids_same = old.get("settled") == settled
+                id_mode = "count"
+            frozen_ok = rv_changed and ids_same
+            if not same and not frozen_ok:
                 drift.append({"date": d, "archived_settled": old.get("settled"),
-                              "recomputed_settled": settled})
-            idx.append({"date": d, "file": f.name, "settled": old.get("settled"),
-                        "recomputed": settled, "recheck": "same" if same else "drift",
-                        "final": True})
+                              "recomputed_settled": settled,
+                              "archived_rule_version": old.get("rule_version"),
+                              "rule_version": doc["rule_version"]})
+            entry = {"date": d, "file": f.name, "settled": old.get("settled"),
+                     "recomputed": settled,
+                     "recheck": "same" if same else ("rule_changed" if frozen_ok else "drift"),
+                     "final": True}
+            if frozen_ok:
+                # 星档差异被冻结丢弃，至少留下「哪些频道形状变了」，好和真漂移区分开
+                entry["rule_changed"] = {
+                    "from": old_rv, "to": doc["rule_version"], "id_check": id_mode,
+                    "star_changed": sorted(
+                        ch for ch in set(old.get("by_channel_star") or {}) | set(dws)
+                        if (old.get("by_channel_star") or {}).get(ch) != dws.get(ch))}
+            idx.append(entry)
         else:
             f.write_text(json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1),
                          encoding="utf-8")
@@ -183,7 +213,9 @@ def main() -> int:
     out["daily_drift"] = drift
     out["daily_note"] = ("按日归档 evaluate/ledger/daily/<date>.json：一天一档；"
                          "只有 pending==0 且 settled>0 的日才落 final 终档、终档不可变（补录未回齐前可重写）；"
-                         "终档与新算不一致只进 daily_drift 不覆盖；--rebuild-daily 才强制重写")
+                         "终档与新算不一致只进 daily_drift 不覆盖；--rebuild-daily 才强制重写；"
+                         "日档 rule_version 与当前规则不同且结算场次集合一致 → 记 rule_changed（历史星级冻结、不算漂移），"
+                         "并在 index 的 rule_changed 字段留下星级形状变了的频道；旧档缺 rule_version 不享受该豁免")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")

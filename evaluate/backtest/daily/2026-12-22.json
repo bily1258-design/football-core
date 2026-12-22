@@ -1,0 +1,290 @@
+{
+ "date": "2026-12-22",
+ "kind": "snapshot",
+ "generated_at": "2026-12-22 13:19:04",
+ "since": "2026-07-12",
+ "until": "2026-12-22",
+ "search": false,
+ "final": true,
+ "auto_apply": false,
+ "rule": "只读：当日阈值标定快照（一天一档只写一次），只出建议不改 config；offline 规则④ 拿各日日档算 cuts 跨窗极差",
+ "channels": {
+  "hk": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.6729,
+     "n": 771,
+     "hit_rate": 0.8314
+    },
+    {
+     "star": 4,
+     "thr": 0.5812,
+     "n": 1205,
+     "hit_rate": 0.6979
+    },
+    {
+     "star": 3,
+     "thr": 0.5462,
+     "n": 766,
+     "hit_rate": 0.6292
+    },
+    {
+     "star": 2,
+     "thr": 0.4403,
+     "n": 3728,
+     "hit_rate": 0.5209
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 4494,
+     "hit_rate": 0.4072
+    }
+   ],
+   "cuts": [
+    0.6729,
+    0.5812,
+    0.5462,
+    0.4403
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 10964,
+   "cal_t": 1.5,
+   "channel": "hk",
+   "since": "2026-07-12",
+   "until": "2026-12-22"
+  },
+  "tg": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.7105,
+     "n": 689,
+     "hit_rate": 0.6444
+    },
+    {
+     "star": 4,
+     "thr": 0.6873,
+     "n": 1069,
+     "hit_rate": 0.6352
+    },
+    {
+     "star": 3,
+     "thr": 0.6695,
+     "n": 1318,
+     "hit_rate": 0.6343
+    },
+    {
+     "star": 2,
+     "thr": 0.6392,
+     "n": 3427,
+     "hit_rate": 0.6014
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 4461,
+     "hit_rate": 0.5808
+    }
+   ],
+   "cuts": [
+    0.7105,
+    0.6873,
+    0.6695,
+    0.6392
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 10964,
+   "cal_t": 1.2,
+   "channel": "tg",
+   "since": "2026-07-12",
+   "until": "2026-12-22"
+  },
+  "hg": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.548,
+     "n": 10,
+     "hit_rate": 0.4
+    },
+    {
+     "star": 4,
+     "thr": 0.5367,
+     "n": 14,
+     "hit_rate": 0.5714
+    },
+    {
+     "star": 3,
+     "thr": 0.5285,
+     "n": 15,
+     "hit_rate": 0.4667
+    },
+    {
+     "star": 2,
+     "thr": 0.5134,
+     "n": 39,
+     "hit_rate": 0.6923
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 51,
+     "hit_rate": 0.4118
+    }
+   ],
+   "cuts": [
+    0.548,
+    0.5367,
+    0.5285,
+    0.5134
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": []
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 129,
+   "cal_t": 4.0,
+   "channel": "hg",
+   "since": "2026-07-12",
+   "until": "2026-12-22"
+  },
+  "bd": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.6178,
+     "n": 6,
+     "hit_rate": 0.6667
+    },
+    {
+     "star": 4,
+     "thr": 0.5249,
+     "n": 8,
+     "hit_rate": 0.875
+    },
+    {
+     "star": 3,
+     "thr": 0.5045,
+     "n": 6,
+     "hit_rate": 0.6667
+    },
+    {
+     "star": 2,
+     "thr": 0.4442,
+     "n": 26,
+     "hit_rate": 0.6538
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 31,
+     "hit_rate": 0.4194
+    }
+   ],
+   "cuts": [
+    0.6178,
+    0.5249,
+    0.5045,
+    0.4442
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": []
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 77,
+   "cal_t": null,
+   "channel": "bd",
+   "since": "2026-07-12",
+   "until": "2026-12-22"
+  },
+  "jz": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.7097,
+     "n": 6,
+     "hit_rate": 1.0
+    },
+    {
+     "star": 4,
+     "thr": 0.6644,
+     "n": 8,
+     "hit_rate": 0.75
+    },
+    {
+     "star": 3,
+     "thr": 0.642,
+     "n": 6,
+     "hit_rate": 0.6667
+    },
+    {
+     "star": 2,
+     "thr": 0.5379,
+     "n": 26,
+     "hit_rate": 0.6538
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 31,
+     "hit_rate": 0.6452
+    }
+   ],
+   "cuts": [
+    0.7097,
+    0.6644,
+    0.642,
+    0.5379
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": []
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 77,
+   "cal_t": 0.75,
+   "channel": "jz",
+   "since": "2026-07-12",
+   "until": "2026-12-22"
+  }
+ }
+}

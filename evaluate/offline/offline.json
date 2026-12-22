@@ -128,12 +128,12 @@
     ]
    },
    "jz": {
-    "delta": 0.0078,
+    "delta": 0.0055,
     "first": "2026-12-21",
     "gap_first": 0.1451,
-    "gap_last": 0.1529,
+    "gap_last": 0.1506,
     "last": "2026-12-22",
-    "mean_gap": 0.149,
+    "mean_gap": 0.1479,
     "n_days": 2,
     "ready": false,
     "series": [
@@ -143,17 +143,17 @@
      ],
      [
       "2026-12-22",
-      0.1529
+      0.1506
      ]
     ]
    },
    "tg": {
-    "delta": 0.0026,
+    "delta": 0.0027,
     "first": "2026-12-21",
     "gap_first": 0.0436,
-    "gap_last": 0.0462,
+    "gap_last": 0.0463,
     "last": "2026-12-22",
-    "mean_gap": 0.0449,
+    "mean_gap": 0.045,
     "n_days": 2,
     "ready": false,
     "series": [
@@ -163,7 +163,7 @@
      ],
      [
       "2026-12-22",
-      0.0462
+      0.0463
      ]
     ]
    }
@@ -204,7 +204,7 @@
    "n": 3,
    "rule": "clv_neg_windows",
    "threshold": 0.0,
-   "value": 0.0039,
+   "value": 0.0038,
    "verdict": "ok"
   },
   {
@@ -246,17 +246,17 @@
    "n": 1644,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0329,
+   "value": 0.0325,
    "verdict": "ok"
   },
   {
    "bias": "over",
    "channel": "tg",
-   "gap": 0.0462,
+   "gap": 0.0463,
    "n": 1779,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0462,
+   "value": 0.0463,
    "verdict": "ok"
   },
   {
@@ -282,11 +282,11 @@
   {
    "bias": "over",
    "channel": "jz",
-   "gap": 0.1529,
+   "gap": 0.1506,
    "n": 54,
    "need_n": 200,
    "rule": "ece",
-   "value": 0.1754,
+   "value": 0.1784,
    "verdict": "insufficient_data"
   },
   {
@@ -362,6 +362,7 @@
     "until": "2026-12-23"
    },
    "rule": "star_monotone",
+   "severity": "warn",
    "star_rates": {
     "1": {
      "hit": 644,
@@ -484,8 +485,8 @@
    "star_rates": {
     "1": {
      "hit": 14,
-     "n": 34,
-     "rate": 0.4118
+     "n": 35,
+     "rate": 0.4
     },
     "2": {
      "hit": 1,
@@ -504,8 +505,8 @@
     },
     "5": {
      "hit": 3,
-     "n": 5,
-     "rate": 0.6
+     "n": 4,
+     "rate": 0.75
     }
    },
    "value": 0,
@@ -516,7 +517,7 @@
    "n": 3,
    "rule": "thr_dispersion",
    "threshold": 0.12,
-   "value": 0.0798,
+   "value": 0.0842,
    "verdict": "ok"
   },
   {
@@ -532,23 +533,23 @@
    "n": 2,
    "need_n": 3,
    "rule": "thr_dispersion",
-   "value": 0.0,
+   "value": 0.0016,
    "verdict": "insufficient_data"
   },
   {
    "channel": "bd",
-   "n": 0,
+   "n": 1,
    "need_n": 3,
    "rule": "thr_dispersion",
-   "value": null,
+   "value": 0.0,
    "verdict": "insufficient_data"
   },
   {
    "channel": "jz",
-   "n": 0,
+   "n": 1,
    "need_n": 3,
    "rule": "thr_dispersion",
-   "value": null,
+   "value": 0.0,
    "verdict": "insufficient_data"
   }
  ],
@@ -557,6 +558,6 @@
  "warnings": [],
  "window": [
   "2026-11-23",
-  "2026-12-23"
+  "2026-12-22"
  ]
 }

@@ -1,29 +1,29 @@
 {
  "corr": {
-  "la": 0.7571,
-  "lh": -0.146
+  "la": 0.6971,
+  "lh": -0.1505
  },
  "date": "2026-12-22",
- "final": false,
+ "final": true,
  "mae": {
-  "model_a": null,
-  "model_h": null,
-  "proxy_a": null,
-  "proxy_h": null
+  "model_a": 1.3262,
+  "model_h": 1.4879,
+  "proxy_a": 1.3571,
+  "proxy_h": 1.4786
  },
  "mae_delta": {
-  "a": null,
-  "h": null
+  "a": 0.0309,
+  "h": -0.0093
  },
  "n": 7,
- "n_score": 0,
+ "n_score": 7,
  "ratio": {
-  "la": 1.1652,
-  "lh": 0.8681
+  "la": 1.1896,
+  "lh": 0.9181
  },
  "rule": "xG 代理只读对照：不喂进 λ、不改 config、不出单；仅提供是否值得接入的证据",
  "verdict": {
-  "note": "已结算样本 n=0 < 25，不下结论",
+  "note": "已结算样本 n=7 < 25，不下结论",
   "state": "insufficient_data"
  }
 }
