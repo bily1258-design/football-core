@@ -852,10 +852,11 @@ html[data-lsfail] #grid{padding-bottom:34px}
 /* 2026-12-10 概览四格：内框拆 2×2 小格，短名在上、方向在下，四路逐格对齐 */
 .ov-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 2px 2px}
 .ovc{min-width:0;padding:6px 8px;border:1px solid rgba(127,127,127,.16);border-radius:8px;background:rgba(127,127,127,.05)}
-.ovk{display:block;font-size:.68rem;line-height:1.15;color:var(--ink-3);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 2026-12-23 字号再降一档：PC 一行 5 卡时「胜负过关 -0.5」的 0.5 被 ellipsis 吃掉 → .68/.70 → .60/.62 */
+.ovk{display:block;font-size:.6rem;line-height:1.15;color:var(--ink-3);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ovv{display:flex;align-items:center;gap:4px;margin-top:3px;min-width:0;overflow:hidden}
 .ovv .dir-chip{flex:0 0 auto;white-space:nowrap}
-.ovh{flex:0 0 auto;font-style:normal;font-size:.7rem;color:var(--ink-2);white-space:nowrap}
+.ovh{flex:0 0 auto;font-style:normal;font-size:.66rem;color:var(--ink-2);white-space:nowrap}
 .ovs{flex:0 0 auto;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pvline{font-size:.78rem;color:var(--ink-2);margin:4px 0;line-height:1.5}
 .pvline b{color:var(--ink)}
