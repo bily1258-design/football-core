@@ -116,12 +116,12 @@
     ]
    },
    "hk": {
-    "delta": -0.0037,
+    "delta": -0.0052,
     "first": "2026-12-21",
     "gap_first": -0.0243,
-    "gap_last": -0.028,
+    "gap_last": -0.0295,
     "last": "2026-12-23",
-    "mean_gap": -0.0268,
+    "mean_gap": -0.0273,
     "n_days": 3,
     "ready": true,
     "series": [
@@ -135,7 +135,7 @@
      ],
      [
       "2026-12-23",
-      -0.028
+      -0.0295
      ]
     ]
    },
@@ -224,7 +224,7 @@
    "n": 3,
    "rule": "clv_neg_windows",
    "threshold": 0.0,
-   "value": 0.0035,
+   "value": 0.0037,
    "verdict": "ok"
   },
   {
@@ -262,11 +262,11 @@
   {
    "bias": "under",
    "channel": "hk",
-   "gap": -0.028,
-   "n": 1651,
+   "gap": -0.0295,
+   "n": 1635,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.033,
+   "value": 0.0345,
    "verdict": "ok"
   },
   {
@@ -328,14 +328,14 @@
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 196,
-     "n": 522,
-     "rate": 0.3755
+     "hit": 283,
+     "n": 702,
+     "rate": 0.4031
     },
     "2": {
-     "hit": 351,
-     "n": 707,
-     "rate": 0.4965
+     "hit": 264,
+     "n": 523,
+     "rate": 0.5048
     },
     "3": {
      "hit": 103,
@@ -359,22 +359,23 @@
   },
   {
    "assessed": [
-    2
+    2,
+    3
    ],
    "channel": "tg",
    "fails": [],
    "flips_nonsignificant": [
     {
-     "higher": 2,
-     "higher_rate": 0.586,
-     "lower": 1,
-     "lower_rate": 0.6039,
-     "z": -0.66
+     "higher": 3,
+     "higher_rate": 0.5673,
+     "lower": 2,
+     "lower_rate": 0.6139,
+     "z": -1.24
     }
    ],
    "min_n": 300,
    "min_z": 2.0,
-   "n": 1,
+   "n": 2,
    "rates_source": "daily_cumulative",
    "rates_window": {
     "days": 33,
@@ -389,24 +390,24 @@
      "rate": 0.6039
     },
     "2": {
-     "hit": 276,
-     "n": 471,
-     "rate": 0.586
+     "hit": 229,
+     "n": 373,
+     "rate": 0.6139
     },
     "3": {
-     "hit": 95,
-     "n": 147,
-     "rate": 0.6463
+     "hit": 177,
+     "n": 312,
+     "rate": 0.5673
     },
     "4": {
-     "hit": 141,
-     "n": 243,
-     "rate": 0.5802
+     "hit": 93,
+     "n": 153,
+     "rate": 0.6078
     },
     "5": {
-     "hit": 96,
-     "n": 156,
-     "rate": 0.6154
+     "hit": 109,
+     "n": 179,
+     "rate": 0.6089
     }
    },
    "threshold": 0,

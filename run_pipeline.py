@@ -134,6 +134,11 @@ def stage_compute(m, since, until, channels, pred_since=None):
         d = json.loads(p.read_text())
         facts.extend(d.get("facts") or d.get("rows") or [])
     facts = _dedup_facts(facts)
+    # 方案 B（2026-12-23）：快照缺北单盘口的历史场次，用 ingest/bd_history 表补「让球数」。
+    # 只补空（有 SP 的快照盘口不动），补上的带 src="bd_history"、没有水位 → 只评方向与星级。
+    # 不补的话 30 天窗口 1759 场里仅 144 场带北单盘，其余 bd/hg/jz 全 skipped。
+    from ingest import bd_hist
+    bd_hist_st = bd_hist.fill_facts(facts)
     t0 = time.time()
     preds = pipeline.run(facts, channels=tuple(channels))
     legs, dropped = parlay.build_legs(preds, min_date=since)
@@ -149,6 +154,8 @@ def stage_compute(m, since, until, channels, pred_since=None):
         "summary": pipeline.summarize(preds),
         "legs_ok": len(legs),
         "legs_dropped": dropped,
+        # bd_history 补盘口的水位戳（可追溯：多少场补上了、多少场本来就有、多少场查无此行）
+        "bd_hist": bd_hist_st,
         # 频道开关（channels.yaml::enabled ∧ 未被自动下线停掉）→ 关掉的频道不在 predictions 里
         "disabled_channels": disabled_channels(tuple(channels)),
         "predictions": preds,

@@ -63,6 +63,28 @@ export default {
       chk(`stars.${ch} 各档阈值 > p_floor(${pf[ch]})`, thrs.every((v) => v > Number(pf[ch])), JSON.stringify(thrs));
     }
 
+    // ⑤ hk 不得出现 ★1 / ★2：2026-12-23 全窗复算（n=10964）★1 42.1%、★2 49.2%，都低于 hk 整体 52.3%，
+    //    且 ★2 49.2% < ★3 57.7% 的档序成立但绝对命中率低于整体均值——挂出来就是「高星级标注低命中」。
+    //    撤档靠 p_floor.hk 抬到最低切点(0.518)下面一点(0.5179)：低于地板的锁观望，不再落 ★1 尾巴。
+    //    floor 必须「紧贴且严格低于」最低切点，否则 floor 与最低切点之间会长出一条 ★1 长尾。
+    {
+      const hkTab = (cfg.stars.hk || {}).table || [];
+      const hkStars = hkTab.map((x) => Number(x[1]));
+      const hkMin = Math.min(...hkStars.filter((v) => Number.isFinite(v)));
+      chk("hk 表无 ★1/★2 档", !hkStars.some((v) => v <= 2), JSON.stringify(hkTab));
+      chk("hk 最低档 ≥ ★3", hkMin >= 3, `min=${hkMin}`);
+      const hkCut = Math.min(...hkTab.map((x) => Number(x[0])));
+      chk("hk p_floor 紧贴且严格低于最低切点",
+        Number(pf.hk) < hkCut && hkCut - Number(pf.hk) <= 0.005,
+        `p_floor.hk=${pf.hk} minCut=${hkCut}`);
+    }
+    // ⑥ tg 不得出现 ★2 / ★4：tg 全窗 n=10964 五档 64.4/63.0/62.5/61.2/58.5，相邻档 z 全 <1，
+    //    中段不可分（只有 ★1 显著偏低）→ 合并成三档 ★5 / ★3 / ★1，不再给没有区分度的 ★4 / ★2 背书。
+    {
+      const tgStars = ((cfg.stars.tg || {}).table || []).map((x) => Number(x[1]));
+      chk("tg 表无 ★2/★4 档", !tgStars.includes(2) && !tgStars.includes(4), JSON.stringify((cfg.stars.tg || {}).table));
+    }
+
     const passed = cases.filter((c) => c.ok).length;
     return { passed, total: cases.length, failures: cases.filter((c) => !c.ok).map((c) => `${c.n} :: ${c.d}`) };
   },

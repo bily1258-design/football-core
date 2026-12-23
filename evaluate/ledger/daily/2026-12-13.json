@@ -2,19 +2,11 @@
  "by_channel_star": {
   "hk": {
    "star1": {
-    "hit": 8,
-    "hit_rate": 0.2963,
-    "miss": 19,
-    "n": 27,
+    "hit": 20,
+    "hit_rate": 0.3226,
+    "miss": 42,
+    "n": 62,
     "pending": 1,
-    "push": 0
-   },
-   "star2": {
-    "hit": 12,
-    "hit_rate": 0.3243,
-    "miss": 25,
-    "n": 37,
-    "pending": 0,
     "push": 0
    },
    "star3": {
@@ -51,35 +43,19 @@
     "pending": 0,
     "push": 0
    },
-   "star2": {
-    "hit": 5,
-    "hit_rate": 0.3125,
-    "miss": 11,
-    "n": 16,
+   "star3": {
+    "hit": 22,
+    "hit_rate": 0.4889,
+    "miss": 23,
+    "n": 45,
     "pending": 1,
     "push": 0
    },
-   "star3": {
+   "star5": {
     "hit": 8,
     "hit_rate": 0.5714,
     "miss": 6,
     "n": 14,
-    "pending": 0,
-    "push": 0
-   },
-   "star4": {
-    "hit": 12,
-    "hit_rate": 0.6667,
-    "miss": 6,
-    "n": 18,
-    "pending": 0,
-    "push": 0
-   },
-   "star5": {
-    "hit": 5,
-    "hit_rate": 0.4545,
-    "miss": 6,
-    "n": 11,
     "pending": 0,
     "push": 0
    }
@@ -89,8 +65,8 @@
  "final": false,
  "pending": 2,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
- "rule_version": "3.45.0",
- "settled": 231,
+ "rule_version": "3.46.0",
+ "settled": 229,
  "settled_ids": [
   "2993897",
   "2993898",

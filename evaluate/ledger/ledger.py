@@ -29,6 +29,8 @@ OUT = ROOT / "evaluate" / "ledger" / "ledger.json"
 DAILY = ROOT / "evaluate" / "ledger" / "daily"
 MANIFEST = ROOT / "manifest.json"
 
+RULE = "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩"
+
 
 def _manifest() -> dict:
     """manifest 只读引用：predictions.json 不带水位戳时从这里兜底，保证台账可追溯。"""
@@ -94,13 +96,13 @@ def main() -> int:
         "select fid, score, date from facts where date>=? and date<=?", (a.since, a.until))}
     con.close()
 
-    agg = defaultdict(lambda: {"n": 0, "hit": 0, "push": 0, "miss": 0, "pending": 0})
     day_agg = defaultdict(lambda: defaultdict(
         lambda: {"n": 0, "hit": 0, "push": 0, "miss": 0, "pending": 0}))
+    # 没有 facts 行的场次（day 未知）：只能记 pending，不参与按日归档与命中率
+    orphan = defaultdict(lambda: {"n": 0, "hit": 0, "push": 0, "miss": 0, "pending": 0})
     # 每日落结算的场次 id（去重）：日档漂移判定用「场次集合」比「场数」强，
     # 单纯数量相等可能掩盖「漏一场又补一场」的真实数据漂移。
     day_ids = defaultdict(set)
-    detail_n = 0
     for r in rows:
         pair = info.get(str(r.get("fid")))
         sc = parse_score(pair[0] if pair else "")
@@ -109,44 +111,44 @@ def main() -> int:
             if int(rec.get("star") or 0) < 1:
                 continue
             key = (ch, int(rec["star"]))
-            b = agg[key]
-            db_ = day_agg[day][key] if day else None
+            b = day_agg[day][key] if day else orphan[key]
             if sc is None:
                 b["pending"] += 1
-                if db_:
-                    db_["pending"] += 1
                 continue
             res = settle(ch, rec, sc[0], sc[1])
             if res is None:
                 continue
             b["n"] += 1
             b[res] += 1
-            if db_:
-                db_["n"] += 1
-                db_[res] += 1
+            if day:
                 day_ids[day].add(str(r.get("fid")))
-            detail_n += 1
 
-    out = {"run_id": pred.get("run_id") or _manifest().get("run_id"),
-           "window": [a.since, a.until],
-           "watermark": pred.get("watermark") or _ingest_watermark(),
-           "versions": pred.get("versions") or _manifest().get("versions"),
-           "settled": detail_n,
-           "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
-           "by_channel_star": {}}
-    for (ch, star), b in sorted(agg.items()):
-        denom = b["hit"] + b["miss"]
-        rate = round(b["hit"] / denom, 4) if denom else None
-        out["by_channel_star"].setdefault(ch, {})[f"star{star}"] = {
-            **b, "hit_rate": rate}
-    # ── 按日归档（候补④）：一天一档，只写一次、不可变；历史判定不随当前水位/规则漂移
-    #    按日重算 = 每天用的仍是「当日 facts.score + 当日 predictions」的 settle 口径；
-    #    已有档与新算不一致只记 daily_drift，绝不覆盖（要覆盖得显式 --rebuild-daily）。
     DAILY.mkdir(parents=True, exist_ok=True)
+    # ── 按日归档（候补④）：一天一档，只写一次、不可变。
+    #    ★ 口径升级（撤档解封，2026-12-23）：final:true 的日档是「当天发出的方向」的唯一凭证。
+    #    之后重算只做漂移体检（场次集合 + 同规则下聚合一致），**不再改写合计**：
+    #      台账合计 = Σ 终档（当时口径，冻结）+ Σ 未终档日（今日口径，可重算）
+    #    规则撤档 / 抬 p_floor 会让重算结果「变小」（重算集合 ⊆ 终档集合），那是规则变更不是数据漂移；
+    #    出现「终档没有、重算才有」的场次（集合变多）= 真漂移，照旧进 daily_drift。
+    arch_days = set()
+    for f in DAILY.glob("*.json"):
+        nm = f.stem
+        if not (a.since <= nm <= a.until):
+            continue
+        try:
+            if json.loads(f.read_text(encoding="utf-8")).get("final"):
+                arch_days.add(nm)
+        except Exception:
+            pass
+    days = sorted(set(x for x in day_agg if x) | arch_days)
     idx, drift = [], []
-    for d in sorted(x for x in day_agg if x):
+    agg = defaultdict(lambda: {"n": 0, "hit": 0, "push": 0, "miss": 0, "pending": 0})
+    total_settled = 0
+    rule_rv = ((pred.get("versions") or {}).get("rule_version")
+               or (_manifest().get("versions") or {}).get("rule_version"))
+    for d in days:
         dws = {}
-        for (ch, star), b in sorted(day_agg[d].items()):
+        for (ch, star), b in sorted((day_agg.get(d) or {}).items()):
             denom = b["hit"] + b["miss"]
             dws.setdefault(ch, {})[f"star{star}"] = {
                 **b, "hit_rate": round(b["hit"] / denom, 4) if denom else None}
@@ -158,68 +160,105 @@ def main() -> int:
         # 而且日档合计永远追不上 ledger.settled（差额 = 漏掉的补录场次）。
         final = bool(settled > 0 and pend == 0)
         doc = {"date": d,
-               "rule_version": (pred.get("versions") or {}).get("rule_version")
-                               or (out.get("versions") or {}).get("rule_version"),
-               "watermark": out.get("watermark"),
+               "rule_version": rule_rv,
+               "watermark": pred.get("watermark") or _ingest_watermark(),
                "settled": settled,
                "settled_ids": sorted(day_ids.get(d, ())),
                "pending": pend,
                "final": final,
-               "rule": out["rule"],
+               "rule": RULE,
                "by_channel_star": dws}
         f = DAILY / f"{d}.json"
         old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
         if old and old.get("final") and not a.rebuild_daily:
             same = old.get("by_channel_star") == dws
-            # 规则版本变了（如 bd/jz 加 star_cap）→ 星级分布按定义会变，这不是漂移：
-            # 历史日档记录的是当时发出的星，冻结不动；只要结算场数一致就记 rule_changed。
+            # 规则版本变了（如撤档 / 抬 floor / 合并档位）→ 星级分布按定义会变，这不是漂移：
+            # 历史日档记录当时发出的方向，冻结不动。
             old_rv = old.get("rule_version")
             # 旧档没有 rule_version（迁移前的存量档）时不能当成「规则变了」：那会把
             # 任何「结算数恰好相同」的真实漂移静默记成 rule_changed。缺版本号按未知处理，
             # 走严格比对（不一致就进 drift）。
-            rv_changed = bool(old_rv) and old_rv != doc["rule_version"]
+            rv_changed = bool(old_rv) and old_rv != rule_rv
             if old.get("settled_ids") is not None:
-                ids_same = sorted(old["settled_ids"]) == sorted(doc["settled_ids"])
+                old_set, new_set = set(old["settled_ids"]), set(doc["settled_ids"])
+                extra = sorted(new_set - old_set)      # 终档没有、重算才有 → 真漂移
+                gone = sorted(old_set - new_set)       # 撤档/抬 floor 导致的规则性缩小
+                ids_same = not extra and not gone
                 id_mode = "ids"
             else:
+                extra, gone = [], []
                 ids_same = old.get("settled") == settled
                 id_mode = "count"
-            frozen_ok = rv_changed and ids_same
-            if not same and not frozen_ok:
+            frozen_ok = rv_changed and ids_same            # 集合相同、只是星级形状变了
+            shrink_ok = rv_changed and not extra           # 集合只变小（重算 ⊆ 终档）
+            if not same and not (frozen_ok or shrink_ok):
                 drift.append({"date": d, "archived_settled": old.get("settled"),
                               "recomputed_settled": settled,
-                              "archived_rule_version": old.get("rule_version"),
-                              "rule_version": doc["rule_version"]})
+                              "too_many_ids": extra,
+                              "archived_rule_version": old_rv,
+                              "rule_version": rule_rv})
             entry = {"date": d, "file": f.name, "settled": old.get("settled"),
-                     "recomputed": settled,
-                     "recheck": "same" if same else ("rule_changed" if frozen_ok else "drift"),
+                     # 终档为准：台账取用的合计就是终档值（不可变），今日重算值另存备查
+                     "recomputed": old.get("settled"),
+                     "recomputed_today": settled,
+                     "recheck": "same" if same else
+                                ("rule_changed" if (frozen_ok or shrink_ok) else "drift"),
                      "final": True}
-            if frozen_ok:
-                # 星档差异被冻结丢弃，至少留下「哪些频道形状变了」，好和真漂移区分开
+            if frozen_ok or shrink_ok:
+                # 星档差异被冻结丢弃，至少留下「哪些频道形状变了」和缩了多少场，好和真漂移区分开
                 entry["rule_changed"] = {
-                    "from": old_rv, "to": doc["rule_version"], "id_check": id_mode,
+                    "from": old_rv, "to": rule_rv, "id_check": id_mode,
+                    "ids_dropped": len(gone), "ids_added": len(extra),
                     "star_changed": sorted(
                         ch for ch in set(old.get("by_channel_star") or {}) | set(dws)
                         if (old.get("by_channel_star") or {}).get(ch) != dws.get(ch))}
             idx.append(entry)
+            auth_ws = old.get("by_channel_star") or {}
+            total_settled += int(old.get("settled") or 0)
         else:
             f.write_text(json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1),
                          encoding="utf-8")
             idx.append({"date": d, "file": f.name, "settled": settled,
-                        "recomputed": settled,
+                        "recomputed": settled, "recomputed_today": settled,
                         "recheck": "updated" if old else "written",
                         "final": final})
+            auth_ws = dws
+            total_settled += settled
+        for ch, stars in (auth_ws or {}).items():
+            for sk, v in stars.items():
+                b = agg[(ch, int(str(sk).replace("star", "")))]
+                for k in ("n", "hit", "push", "miss", "pending"):
+                    b[k] += int(v.get(k) or 0)
+    for key, b in orphan.items():
+        for k in ("n", "hit", "push", "miss", "pending"):
+            agg[key][k] += b[k]
+
+    out = {"run_id": pred.get("run_id") or _manifest().get("run_id"),
+           "window": [a.since, a.until],
+           "watermark": pred.get("watermark") or _ingest_watermark(),
+           "versions": pred.get("versions") or _manifest().get("versions"),
+           "settled": total_settled,
+           "rule": RULE,
+           "by_channel_star": {}}
+    for (ch, star), b in sorted(agg.items()):
+        denom = b["hit"] + b["miss"]
+        rate = round(b["hit"] / denom, 4) if denom else None
+        out["by_channel_star"].setdefault(ch, {})[f"star{star}"] = {
+            **b, "hit_rate": rate}
     out["daily"] = idx
     out["daily_drift"] = drift
     out["daily_note"] = ("按日归档 evaluate/ledger/daily/<date>.json：一天一档；"
                          "只有 pending==0 且 settled>0 的日才落 final 终档、终档不可变（补录未回齐前可重写）；"
+                         "台账合计 = Σ 终档（当时发出的方向、冻结）+ Σ 未终档日（今日规则、可重算）；"
                          "终档与新算不一致只进 daily_drift 不覆盖；--rebuild-daily 才强制重写；"
-                         "日档 rule_version 与当前规则不同且结算场次集合一致 → 记 rule_changed（历史星级冻结、不算漂移），"
-                         "并在 index 的 rule_changed 字段留下星级形状变了的频道；旧档缺 rule_version 不享受该豁免")
+                         "日档 rule_version 与当前规则不同且「重算场次集合 ⊆ 终档集合」→ 记 rule_changed"
+                         "（历史等级冻结、不算漂移，rule_changed.ids_dropped 记缩了多少场），"
+                         "只有重算多出终档没有的场次或同规则下聚合不一致才算漂移；"
+                         "旧档缺 rule_version 不享受该豁免")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
-    print(json.dumps({"out": str(OUT), "settled": detail_n,
+    print(json.dumps({"out": str(OUT), "settled": total_settled,
                       "channels": list(out["by_channel_star"].keys()),
                       "daily_days": len(idx), "daily_drift": len(drift)}, ensure_ascii=False))
     return 0

@@ -34,15 +34,7 @@
     "hit_rate": null,
     "miss": 0,
     "n": 0,
-    "pending": 2,
-    "push": 0
-   },
-   "star2": {
-    "hit": 0,
-    "hit_rate": null,
-    "miss": 0,
-    "n": 0,
-    "pending": 3,
+    "pending": 5,
     "push": 0
    }
   },
@@ -55,7 +47,7 @@
     "pending": 4,
     "push": 0
    },
-   "star2": {
+   "star3": {
     "hit": 0,
     "hit_rate": null,
     "miss": 0,
@@ -69,7 +61,7 @@
  "final": false,
  "pending": 20,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
- "rule_version": "3.45.0",
+ "rule_version": "3.46.0",
  "settled": 0,
  "settled_ids": [],
  "watermark": {

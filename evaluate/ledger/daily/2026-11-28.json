@@ -2,19 +2,11 @@
  "by_channel_star": {
   "hk": {
    "star1": {
-    "hit": 22,
-    "hit_rate": 0.4151,
-    "miss": 31,
-    "n": 53,
-    "pending": 2,
-    "push": 0
-   },
-   "star2": {
-    "hit": 26,
-    "hit_rate": 0.5532,
-    "miss": 21,
-    "n": 47,
-    "pending": 3,
+    "hit": 48,
+    "hit_rate": 0.48,
+    "miss": 52,
+    "n": 100,
+    "pending": 5,
     "push": 0
    },
    "star3": {
@@ -51,35 +43,19 @@
     "pending": 2,
     "push": 0
    },
-   "star2": {
-    "hit": 16,
-    "hit_rate": 0.5517,
-    "miss": 13,
-    "n": 29,
-    "pending": 2,
-    "push": 0
-   },
    "star3": {
-    "hit": 9,
-    "hit_rate": 0.6923,
-    "miss": 4,
-    "n": 13,
-    "pending": 0,
-    "push": 0
-   },
-   "star4": {
-    "hit": 12,
-    "hit_rate": 0.4615,
-    "miss": 14,
-    "n": 26,
-    "pending": 1,
+    "hit": 34,
+    "hit_rate": 0.5574,
+    "miss": 27,
+    "n": 61,
+    "pending": 3,
     "push": 0
    },
    "star5": {
-    "hit": 10,
-    "hit_rate": 0.5882,
-    "miss": 7,
-    "n": 17,
+    "hit": 13,
+    "hit_rate": 0.5417,
+    "miss": 11,
+    "n": 24,
     "pending": 0,
     "push": 0
    }
@@ -89,7 +65,7 @@
  "final": false,
  "pending": 10,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
- "rule_version": "3.45.0",
+ "rule_version": "3.46.0",
  "settled": 289,
  "settled_ids": [
   "2910992",

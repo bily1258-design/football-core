@@ -141,6 +141,9 @@ def ch_hg(fact, ctx):
            "probs": [round(x, 4) for x in p2],
            "prob": round(prob, 4), "cover_prob": round(prob, 4), "star": st,
            "handicap": hcap, "pair": "bd.cur", "gap_watch": bool(gap), "notes": notes}
+    # 盘口来源：bd_history 回填的 bd.cur 没有水位 → 只评方向与星级，不进 EV
+    if cur.get("src"):
+        rec["hcp_src"] = cur["src"]
     if cur.get("home") is not None and cur.get("away") is not None:
         rec["odds"] = [round(float(cur["home"]) + 1.0, 2), round(float(cur["away"]) + 1.0, 2)]
     return rec
@@ -180,6 +183,11 @@ def _handicap_channel(ch, fact, ctx, key, pool_probs=None):
            "pick_cn": ["让胜", "让平", "让负"][idx], "prob": round(prob, 4),
            "cover_prob": round(prob, 4), "star": st, "handicap": hcap,
            "gap_watch": bool(gap), "notes": notes, "probs": [round(x, 4) for x in p3]}
+    # 盘口来源：快照自带（有水位/SP）vs bd_history 回填（历史期 500 已撤 SP，只有让球数）
+    # → 回填行只评方向与星级，不进 EV/赔率口径（没 odds 就没有 EV，publish 侧也不发 value）
+    src = (mk.get("open") or {}).get("src") if key == "bd" else mk.get("src")
+    if src:
+        rec["hcp_src"] = src
     odds = (mk.get("open") or {}).get("odds") if key == "bd" else mk.get("odds")
     if odds and len(odds) == 3:
         rec["odds"] = [float(x) for x in odds]
