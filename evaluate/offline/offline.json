@@ -224,7 +224,7 @@
    "n": 3,
    "rule": "clv_neg_windows",
    "threshold": 0.0,
-   "value": 0.0036,
+   "value": 0.0035,
    "verdict": "ok"
   },
   {
