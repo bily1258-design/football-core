@@ -24,25 +24,6 @@ export function starOfRaw(channel, prob, poolProbs = null) {
     for (const [thr, st] of cfg.table) if (prob < Number(thr)) return Number(st);
     return floor;
   }
-  if (kind === "quantile") {
-    let cuts = cfg.fallback_cuts;
-    if (poolProbs && poolProbs.length) {
-      const arr = [...poolProbs].sort((a, b) => a - b);
-      const fracBelow = arr.filter((x) => x < prob).length / arr.length;
-      const q = (cfg.quantiles || []).map(Number);
-      if (fracBelow >= q[0]) return 5;
-      if (fracBelow >= q[1]) return 4;
-      if (fracBelow >= q[2]) return 3;
-      if (fracBelow >= q[3]) return 2;
-      return floor;
-    }
-    const c = (cuts || []).map(Number);
-    if (prob >= c[0]) return 5;
-    if (prob >= c[1]) return 4;
-    if (prob >= c[2]) return 3;
-    if (prob >= c[3]) return 2;
-    return floor;
-  }
   throw new Error("unknown star type: " + kind);
 }
 
