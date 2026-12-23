@@ -45,21 +45,29 @@
    "date": "2026-12-23",
    "file": "2026-12-23.json",
    "final": false,
-   "n": 7,
+   "n": 9,
    "recheck": "updated",
+   "verdict": "insufficient_data"
+  },
+  {
+   "date": "2026-12-24",
+   "file": "2026-12-24.json",
+   "final": false,
+   "n": 4,
+   "recheck": "written",
    "verdict": "insufficient_data"
   }
  ],
- "generated_at": "2026-12-22 22:19:33",
+ "generated_at": "2026-12-23 18:11:22",
  "note": "xG 代理为 livedetail 派生（xg_h3/xg_a3 近 3 场）；对照模型 λ = predictions.engine.lambda；MAE 对实际进球；delta = 代理 − 模型，负值=代理更贴。只读，不接入生产。",
  "rule": "xG 代理只读对照：不喂进 λ、不改 config、不出单；仅提供是否值得接入的证据",
  "source": {
-  "livedetail_days": 6,
-  "model_days": 6
+  "livedetail_days": 7,
+  "model_days": 7
  },
- "today": "2026-12-22",
+ "today": "2026-12-23",
  "totals": {
-  "n": 222,
-  "n_score": 214
+  "n": 228,
+  "n_score": 221
  }
 }

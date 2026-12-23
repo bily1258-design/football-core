@@ -89,7 +89,7 @@
  "final": false,
  "pending": 2,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
- "rule_version": "3.43.0",
+ "rule_version": "3.45.0",
  "settled": 231,
  "settled_ids": [
   "2993897",
@@ -213,13 +213,13 @@
   "3121368"
  ],
  "watermark": {
-  "built_at": "2026-12-22 17:30:35",
+  "built_at": "2026-12-23 17:27:08",
   "dates": [
-   "2026-12-22",
-   "2026-12-23"
+   "2026-12-23",
+   "2026-12-24"
   ],
   "scope": "rebuilt_dates",
   "source": "net",
-  "total_matches": 14
+  "total_matches": 12
  }
 }

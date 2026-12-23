@@ -2,7 +2,7 @@
  "config_versions": {
   "channels.yaml": "1.0.2",
   "lambda.yaml": "2.1.0",
-  "rules.yaml": "3.43.0"
+  "rules.yaml": "3.45.0"
  },
  "date": "2026-12-16",
  "final": false,

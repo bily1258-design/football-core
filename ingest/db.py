@@ -32,7 +32,21 @@ CREATE TABLE IF NOT EXISTS predictions(
   PRIMARY KEY(fid, channel, run_id));
 CREATE TABLE IF NOT EXISTS snapshots_ref(
   date TEXT PRIMARY KEY, file TEXT, sha256 TEXT, n INTEGER, written_at TEXT);
+-- 北单历史期让球数（evaluate/backtest 标定用；ingest/backfill_bd.py 写入，不进 facts）
+CREATE TABLE IF NOT EXISTS bd_history(
+  fid TEXT PRIMARY KEY, period TEXT, num TEXT, date TEXT, league TEXT,
+  home TEXT, away TEXT,
+  bd_hcp_raw TEXT, bd_hcp REAL, hg_hcp_raw TEXT, hg_hcp REAL,
+  sp_open_json TEXT, sp_cur_json TEXT, fetched_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_bdh_date ON bd_history(date);
 """
+
+# bd_history 列清单（唯一真源：backfill_bd.py 建表/校验都从这里取，不要再手抄一份）
+BD_HISTORY_COLS = [
+    "fid", "period", "num", "date", "league", "home", "away",
+    "bd_hcp_raw", "bd_hcp", "hg_hcp_raw", "hg_hcp",
+    "sp_open_json", "sp_cur_json", "fetched_at",
+]
 
 
 def conn(path=None):

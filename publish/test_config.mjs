@@ -47,6 +47,22 @@ export default {
     chk("engine.final.js 已内联口径", eng.includes("var __CFG") || eng.includes("const __CFG"));
     chk("engine.final.js 无占位符残留", !eng.includes("__FC_CONFIG__"));
 
+    // 星档回归守卫（2026-12-23 标定结论，防有人手滑把没依据的星档加回来）：
+    // ① bd 不得有 star_cap（★2~★5 已用 n=5221 标定过，封顶是错的）；
+    // ② hg 必须 star_cap: 1（★5 切点 0.522 < p_floor.hg 0.524 → 星数不带信息）；
+    // ③ bd 不得出现 ★2（★2 51.4% < ★1 52.6%，方向相反）；
+    // ④ 没有 star_cap 的频道，各档阈值必须严格高于 p_floor（否则星档只是在重复 floor 的话）。
+    const pf = cfg.p_floor || {};
+    chk("bd 无 star_cap", (cfg.stars.bd || {}).star_cap === undefined, JSON.stringify((cfg.stars.bd || {}).star_cap));
+    chk("hg star_cap = 1", (cfg.stars.hg || {}).star_cap === 1, JSON.stringify((cfg.stars.hg || {}).star_cap));
+    chk("bd 表无 ★2 档", !((cfg.stars.bd || {}).table || []).some((x) => Number(x[1]) === 2),
+      JSON.stringify((cfg.stars.bd || {}).table));
+    for (const [ch, s] of Object.entries(cfg.stars)) {
+      if (s.star_cap !== undefined || pf[ch] === null || pf[ch] === undefined) continue;
+      const thrs = (s.table || s.fallback_cuts || []).map((x) => (Array.isArray(x) ? Number(x[0]) : Number(x)));
+      chk(`stars.${ch} 各档阈值 > p_floor(${pf[ch]})`, thrs.every((v) => v > Number(pf[ch])), JSON.stringify(thrs));
+    }
+
     const passed = cases.filter((c) => c.ok).length;
     return { passed, total: cases.length, failures: cases.filter((c) => !c.ok).map((c) => `${c.n} :: ${c.d}`) };
   },

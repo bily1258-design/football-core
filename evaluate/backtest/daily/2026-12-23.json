@@ -1,0 +1,197 @@
+{
+ "date": "2026-12-23",
+ "kind": "snapshot",
+ "generated_at": "2026-12-23 18:11:12",
+ "since": "2026-11-24",
+ "until": "2026-12-23",
+ "search": false,
+ "final": true,
+ "auto_apply": false,
+ "rule": "只读：当日阈值标定快照（一天一档只写一次），只出建议不改 config；offline 规则④ 拿各日日档算 cuts 跨窗极差",
+ "channels": {
+  "hk": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.6771,
+     "n": 123,
+     "hit_rate": 0.8618
+    },
+    {
+     "star": 4,
+     "thr": 0.5833,
+     "n": 191,
+     "hit_rate": 0.6492
+    },
+    {
+     "star": 3,
+     "thr": 0.5493,
+     "n": 122,
+     "hit_rate": 0.5902
+    },
+    {
+     "star": 2,
+     "thr": 0.4437,
+     "n": 593,
+     "hit_rate": 0.5346
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 714,
+     "hit_rate": 0.381
+    }
+   ],
+   "cuts": [
+    0.6771,
+    0.5833,
+    0.5493,
+    0.4437
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": [
+     1,
+     2
+    ]
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 1743,
+   "cal_t": 1.5,
+   "channel": "hk",
+   "since": "2026-11-24",
+   "until": "2026-12-23"
+  },
+  "tg": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.7106,
+     "n": 105,
+     "hit_rate": 0.6286
+    },
+    {
+     "star": 4,
+     "thr": 0.6875,
+     "n": 174,
+     "hit_rate": 0.6092
+    },
+    {
+     "star": 3,
+     "thr": 0.6699,
+     "n": 216,
+     "hit_rate": 0.6157
+    },
+    {
+     "star": 2,
+     "thr": 0.6394,
+     "n": 517,
+     "hit_rate": 0.559
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 731,
+     "hit_rate": 0.617
+    }
+   ],
+   "cuts": [
+    0.7106,
+    0.6875,
+    0.6699,
+    0.6394
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": false,
+    "fails": [
+     "★1(0.6170) 未低于 ★2(0.5590)"
+    ],
+    "assessed": [
+     1,
+     2,
+     3
+    ]
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "cross_check": {
+    "method": "search",
+    "cuts": null,
+    "levels": [],
+    "monotone": {
+     "ok": false,
+     "assessed": [],
+     "fails": [
+      "未找到严格单调且每档 ≥ 200 的切点（1124 组候选被判不单调）"
+     ]
+    },
+    "min_gap": null,
+    "thin_gap_max": null,
+    "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config"
+   },
+   "suggestion": "该频道概率对命中率无区分度：建议 star_cap 降级（只发方向、不给 ★2 以上），人工确认后再改 config",
+   "n": 1743,
+   "cal_t": 1.2,
+   "channel": "tg",
+   "since": "2026-11-24",
+   "until": "2026-12-23"
+  },
+  "hg": {
+   "levels": [
+    {
+     "star": 5,
+     "thr": 0.548,
+     "n": 10,
+     "hit_rate": 0.4
+    },
+    {
+     "star": 4,
+     "thr": 0.5342,
+     "n": 15,
+     "hit_rate": 0.6
+    },
+    {
+     "star": 3,
+     "thr": 0.5282,
+     "n": 16,
+     "hit_rate": 0.375
+    },
+    {
+     "star": 2,
+     "thr": 0.5137,
+     "n": 40,
+     "hit_rate": 0.725
+    },
+    {
+     "star": 1,
+     "thr": null,
+     "n": 53,
+     "hit_rate": 0.4151
+    }
+   ],
+   "cuts": [
+    0.548,
+    0.5342,
+    0.5282,
+    0.5137
+   ],
+   "method": "quantile",
+   "monotone": {
+    "ok": true,
+    "fails": [],
+    "assessed": []
+   },
+   "min_n": 200,
+   "auto_apply": false,
+   "n": 134,
+   "cal_t": 4.0,
+   "channel": "hg",
+   "since": "2026-11-24",
+   "until": "2026-12-23"
+  }
+ }
+}

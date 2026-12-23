@@ -1,0 +1,34 @@
+{
+ "config_versions": {
+  "channels.yaml": "1.0.2",
+  "lambda.yaml": "2.1.0",
+  "rules.yaml": "3.45.0"
+ },
+ "date": "2026-12-23",
+ "final": false,
+ "prod": {
+  "brier": 0.5179,
+  "hit_rate": 0.5714,
+  "logloss": 0.8897,
+  "n": 7
+ },
+ "rule": "影子只读：按日重算温度校准变体指标，结论不自动改写 config",
+ "shadow": {
+  "brier": 0.5105,
+  "hit_rate": 0.5714,
+  "logloss": 0.8697,
+  "n": 7
+ },
+ "unscored": 2,
+ "variant": {
+  "channel": "hk",
+  "prod_T": 1.5,
+  "shadow_T": 1.0
+ },
+ "verdict": {
+  "brier_delta_shadow_minus_prod": -0.0074,
+  "hit_rate_delta_shadow_minus_prod": 0.0,
+  "logloss_delta_shadow_minus_prod": -0.02,
+  "shadow_better_on_logloss": true
+ }
+}

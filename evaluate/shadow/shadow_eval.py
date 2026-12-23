@@ -117,9 +117,19 @@ def archive_daily(by_day, T_prod, today, *, rebuild=False, pending_days=(), unsc
     idx, drift = [], []
     vers = CFG["_meta"]["versions"]
     rule = "影子只读：按日重算温度校准变体指标，结论不自动改写 config"
+    UNPARSED = []
     if since:  # 派生层可重放：窗口外的日档剪掉，保持目录 == 30 天窗口（先算窗口内的，再剪）
         for p in sorted(DAILY.glob("*.json")):
             if p.stem < since:
+                # final: true 的日档是已发布归档，窗口滑动不得删除（删了就丢历史战绩）
+                # 注：本目录对 final 日变成「只增不删」，30 天窗口约束只作用于未 final 的日档
+                try:
+                    if json.loads(p.read_text(encoding="utf-8")).get("final"):
+                        continue
+                except Exception as e:                      # 解析失败：宁可保留也不误删，但要报出来
+                    UNPARSED.append(p.name)
+                    print("[shadow prune] skip unparsable: %s (%s)" % (p.name, e))
+                    continue
                 p.unlink()
     for d in sorted(x for x in set(list(by_day.keys()) + list(pending_days))
                     if not since or x >= since):
