@@ -14,30 +14,30 @@
   "channels": {
    "bd": {
     "date_max": "2026-12-28",
-    "date_min": "2026-12-18",
-    "days": 10,
-    "ready": false,
-    "rows": 278,
+    "date_min": "2026-11-16",
+    "days": 16,
+    "ready": true,
+    "rows": 488,
     "test": 278,
-    "train": 0
+    "train": 210
    },
    "hg": {
     "date_max": "2026-12-28",
-    "date_min": "2026-12-18",
-    "days": 10,
-    "ready": false,
-    "rows": 278,
+    "date_min": "2026-11-16",
+    "days": 16,
+    "ready": true,
+    "rows": 488,
     "test": 278,
-    "train": 0
+    "train": 210
    },
    "hk": {
     "date_max": "2026-12-28",
-    "date_min": "2026-11-22",
-    "days": 35,
+    "date_min": "2026-11-16",
+    "days": 41,
     "ready": true,
-    "rows": 1999,
-    "test": 803,
-    "train": 1196
+    "rows": 2354,
+    "test": 921,
+    "train": 1433
    },
    "jz": {
     "date_max": "2026-12-28",
@@ -50,27 +50,27 @@
    },
    "tg": {
     "date_max": "2026-12-28",
-    "date_min": "2026-11-22",
-    "days": 35,
+    "date_min": "2026-11-16",
+    "days": 41,
     "ready": true,
-    "rows": 1999,
-    "test": 803,
-    "train": 1196
+    "rows": 2354,
+    "test": 921,
+    "train": 1433
    }
   },
   "date_max": "2026-12-28",
-  "date_min": "2026-11-22",
-  "days": 35,
+  "date_min": "2026-11-16",
+  "days": 41,
   "min_test": 50,
   "min_train": 100,
   "split": "half_days",
   "test": [
-   "2026-12-10",
+   "2026-12-07",
    "2026-12-28"
   ],
   "train": [
-   "2026-11-22",
-   "2026-12-09"
+   "2026-11-16",
+   "2026-12-06"
   ]
  },
  "cal_trend": {
@@ -156,10 +156,10 @@
     ]
    },
    "hk": {
-    "delta": 0.0006,
+    "delta": 0.001,
     "first": "2026-12-21",
     "gap_first": -0.0243,
-    "gap_last": -0.0237,
+    "gap_last": -0.0233,
     "last": "2026-12-28",
     "mean_gap": -0.0267,
     "n_days": 7,
@@ -191,17 +191,17 @@
      ],
      [
       "2026-12-28",
-      -0.0237
+      -0.0233
      ]
     ]
    },
    "jz": {
-    "delta": -0.0112,
+    "delta": -0.019,
     "first": "2026-12-21",
     "gap_first": 0.1451,
-    "gap_last": 0.1339,
+    "gap_last": 0.1261,
     "last": "2026-12-28",
-    "mean_gap": 0.1414,
+    "mean_gap": 0.1403,
     "n_days": 7,
     "ready": true,
     "series": [
@@ -231,15 +231,15 @@
      ],
      [
       "2026-12-28",
-      0.1339
+      0.1261
      ]
     ]
    },
    "tg": {
-    "delta": -0.0063,
+    "delta": -0.0066,
     "first": "2026-12-21",
     "gap_first": 0.0436,
-    "gap_last": 0.0373,
+    "gap_last": 0.037,
     "last": "2026-12-28",
     "mean_gap": 0.0444,
     "n_days": 7,
@@ -271,7 +271,7 @@
      ],
      [
       "2026-12-28",
-      0.0373
+      0.037
      ]
     ]
    }
@@ -286,12 +286,12 @@
   "months": 0,
   "removed": 0
  },
- "prob_hist_days": 35,
+ "prob_hist_days": 41,
  "prob_hist_wrote": 0,
  "rule": "四条自动下线规则只报警不停频道（auto_apply 由人打开）；样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积；warn_only 频道（tg）只报 warn 不进 breaches/action，照发；auto_apply=true 时停频道由 compute.settings.channel_enabled 读 breaches 生效",
  "star_rates_window": {
-  "days": 37,
-  "since": "2026-11-21",
+  "days": 42,
+  "since": "2026-11-16",
   "until": "2026-12-29"
  },
  "status": "ok",
@@ -350,21 +350,21 @@
   {
    "bias": "under",
    "channel": "hk",
-   "gap": -0.0237,
-   "n": 1441,
+   "gap": -0.0233,
+   "n": 1442,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0359,
+   "value": 0.0356,
    "verdict": "ok"
   },
   {
    "bias": "over",
    "channel": "tg",
-   "gap": 0.0373,
-   "n": 1568,
+   "gap": 0.037,
+   "n": 1569,
    "rule": "ece",
    "threshold": 0.06,
-   "value": 0.0373,
+   "value": 0.037,
    "verdict": "ok"
   },
   {
@@ -390,11 +390,11 @@
   {
    "bias": "over",
    "channel": "jz",
-   "gap": 0.1339,
-   "n": 79,
+   "gap": 0.1261,
+   "n": 80,
    "need_n": 200,
    "rule": "ece",
-   "value": 0.1615,
+   "value": 0.1534,
    "verdict": "insufficient_data"
   },
   {
@@ -409,16 +409,16 @@
    "n": 1,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 37,
-    "since": "2026-11-21",
+    "days": 42,
+    "since": "2026-11-16",
     "until": "2026-12-29"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 306,
-     "n": 763,
-     "rate": 0.401
+     "hit": 341,
+     "n": 841,
+     "rate": 0.4055
     },
     "2": {
      "hit": 264,
@@ -426,19 +426,19 @@
      "rate": 0.5048
     },
     "3": {
-     "hit": 104,
-     "n": 181,
-     "rate": 0.5746
+     "hit": 111,
+     "n": 192,
+     "rate": 0.5781
     },
     "4": {
-     "hit": 191,
-     "n": 317,
-     "rate": 0.6025
+     "hit": 209,
+     "n": 344,
+     "rate": 0.6076
     },
     "5": {
-     "hit": 177,
-     "n": 222,
-     "rate": 0.7973
+     "hit": 210,
+     "n": 266,
+     "rate": 0.7895
     }
    },
    "threshold": 0,
@@ -455,10 +455,10 @@
    "flips_nonsignificant": [
     {
      "higher": 3,
-     "higher_rate": 0.5872,
+     "higher_rate": 0.5925,
      "lower": 2,
      "lower_rate": 0.6139,
-     "z": -0.73
+     "z": -0.61
     }
    ],
    "min_n": 300,
@@ -466,16 +466,16 @@
    "n": 2,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 37,
-    "since": "2026-11-21",
+    "days": 42,
+    "since": "2026-11-16",
     "until": "2026-12-29"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 677,
-     "n": 1118,
-     "rate": 0.6055
+     "hit": 737,
+     "n": 1217,
+     "rate": 0.6056
     },
     "2": {
      "hit": 229,
@@ -483,9 +483,9 @@
      "rate": 0.6139
     },
     "3": {
-     "hit": 202,
-     "n": 344,
-     "rate": 0.5872
+     "hit": 237,
+     "n": 400,
+     "rate": 0.5925
     },
     "4": {
      "hit": 93,
@@ -493,9 +493,9 @@
      "rate": 0.6078
     },
     "5": {
-     "hit": 113,
-     "n": 188,
-     "rate": 0.6011
+     "hit": 123,
+     "n": 201,
+     "rate": 0.6119
     }
    },
    "threshold": 0,
@@ -513,16 +513,16 @@
    "need_n": 1,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 37,
-    "since": "2026-11-21",
+    "days": 42,
+    "since": "2026-11-16",
     "until": "2026-12-29"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 319,
-     "n": 586,
-     "rate": 0.5444
+     "hit": 338,
+     "n": 616,
+     "rate": 0.5487
     }
    },
    "value": 0,
@@ -539,16 +539,16 @@
    "need_n": 1,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 37,
-    "since": "2026-11-21",
+    "days": 42,
+    "since": "2026-11-16",
     "until": "2026-12-29"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 54,
-     "n": 169,
-     "rate": 0.3195
+     "hit": 60,
+     "n": 183,
+     "rate": 0.3279
     },
     "2": {
      "hit": 17,
@@ -556,9 +556,9 @@
      "rate": 0.3696
     },
     "3": {
-     "hit": 144,
-     "n": 368,
-     "rate": 0.3913
+     "hit": 150,
+     "n": 383,
+     "rate": 0.3916
     },
     "4": {
      "hit": 4,
@@ -566,9 +566,9 @@
      "rate": 0.8
     },
     "5": {
-     "hit": 37,
-     "n": 91,
-     "rate": 0.4066
+     "hit": 43,
+     "n": 101,
+     "rate": 0.4257
     }
    },
    "value": 0,
@@ -585,16 +585,16 @@
    "need_n": 1,
    "rates_source": "daily_cumulative",
    "rates_window": {
-    "days": 37,
-    "since": "2026-11-21",
+    "days": 42,
+    "since": "2026-11-16",
     "until": "2026-12-29"
    },
    "rule": "star_monotone",
    "star_rates": {
     "1": {
-     "hit": 25,
-     "n": 60,
-     "rate": 0.4167
+     "hit": 26,
+     "n": 61,
+     "rate": 0.4262
     },
     "2": {
      "hit": 1,
@@ -666,6 +666,6 @@
  "warnings": [],
  "window": [
   "2026-11-29",
-  "2026-12-28"
+  "2026-12-29"
  ]
 }

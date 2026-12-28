@@ -254,13 +254,13 @@
   "3116766"
  ],
  "watermark": {
-  "built_at": "2026-12-27 17:20:50",
+  "built_at": "2026-12-28 17:24:09",
   "dates": [
-   "2026-12-27",
-   "2026-12-28"
+   "2026-12-28",
+   "2026-12-29"
   ],
   "scope": "rebuilt_dates",
   "source": "net",
-  "total_matches": 30
+  "total_matches": 7
  }
 }

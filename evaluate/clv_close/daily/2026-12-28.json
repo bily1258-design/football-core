@@ -13,17 +13,17 @@
   "hk": {
    "mean_clv": 0.003,
    "n": 313,
-   "share_positive": 0.5591
+   "share_positive": 0.5623
   }
  },
  "date": "2026-12-28",
  "final": false,
  "mean_clv": 0.003,
  "n": 313,
- "n_snapshots": 681,
- "out_ts": "2026-12-28 17:23:53",
+ "n_snapshots": 685,
+ "out_ts": "2026-12-28 19:02:01",
  "rule": "CLV 只读，不进生产阈值；auto_apply=false；样本不足时报 insufficient_history",
- "share_positive": 0.5591,
+ "share_positive": 0.5623,
  "skipped": 1264,
  "status": "ok"
 }
