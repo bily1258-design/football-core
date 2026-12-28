@@ -62,15 +62,15 @@
    "file": "2026-12-26.json",
    "final": true,
    "n": 48,
-   "recheck": "written",
+   "recheck": "skipped",
    "verdict": "mixed"
   },
   {
    "date": "2026-12-27",
    "file": "2026-12-27.json",
-   "final": false,
+   "final": true,
    "n": 21,
-   "recheck": "written",
+   "recheck": "updated",
    "verdict": "insufficient_data"
   },
   {
@@ -78,20 +78,28 @@
    "file": "2026-12-28.json",
    "final": false,
    "n": 8,
+   "recheck": "updated",
+   "verdict": "insufficient_data"
+  },
+  {
+   "date": "2026-12-29",
+   "file": "2026-12-29.json",
+   "final": false,
+   "n": 4,
    "recheck": "written",
    "verdict": "insufficient_data"
   }
  ],
- "generated_at": "2026-12-27 18:10:37",
+ "generated_at": "2026-12-28 18:16:11",
  "note": "xG 代理为 livedetail 派生（xg_h3/xg_a3 近 3 场）；对照模型 λ = predictions.engine.lambda；MAE 对实际进球；delta = 代理 − 模型，负值=代理更贴。只读，不接入生产。",
  "rule": "xG 代理只读对照：不喂进 λ、不改 config、不出单；仅提供是否值得接入的证据",
  "source": {
-  "livedetail_days": 10,
-  "model_days": 10
+  "livedetail_days": 11,
+  "model_days": 11
  },
- "today": "2026-12-27",
+ "today": "2026-12-28",
  "totals": {
-  "n": 305,
-  "n_score": 282
+  "n": 309,
+  "n_score": 303
  }
 }

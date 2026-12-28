@@ -34,7 +34,7 @@
     "hit_rate": null,
     "miss": 0,
     "n": 0,
-    "pending": 1,
+    "pending": 2,
     "push": 0
    },
    "star3": {
@@ -60,7 +60,7 @@
     "hit_rate": null,
     "miss": 0,
     "n": 0,
-    "pending": 2,
+    "pending": 3,
     "push": 0
    }
   },
@@ -70,7 +70,7 @@
     "hit_rate": null,
     "miss": 0,
     "n": 0,
-    "pending": 1,
+    "pending": 2,
     "push": 0
    },
    "star3": {
@@ -85,13 +85,13 @@
  },
  "date": "2026-12-29",
  "final": false,
- "pending": 11,
+ "pending": 14,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
  "rule_version": "3.46.0",
  "settled": 0,
  "settled_ids": [],
  "watermark": {
-  "built_at": "2026-12-28 13:25:49",
+  "built_at": "2026-12-28 17:24:09",
   "dates": [
    "2026-12-28",
    "2026-12-29"

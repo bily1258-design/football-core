@@ -287,7 +287,7 @@
   "removed": 0
  },
  "prob_hist_days": 35,
- "prob_hist_wrote": 1,
+ "prob_hist_wrote": 0,
  "rule": "四条自动下线规则只报警不停频道（auto_apply 由人打开）；样本未达下限一律 insufficient_data；窗口指标靠 history/ 日档累积；warn_only 频道（tg）只报 warn 不进 breaches/action，照发；auto_apply=true 时停频道由 compute.settings.channel_enabled 读 breaches 生效",
  "star_rates_window": {
   "days": 37,
@@ -312,7 +312,7 @@
    "n": 3,
    "rule": "clv_neg_windows",
    "threshold": 0.0,
-   "value": 0.0029,
+   "value": 0.003,
    "verdict": "ok"
   },
   {
@@ -641,7 +641,7 @@
    "n": 7,
    "rule": "thr_dispersion",
    "threshold": 0.12,
-   "value": 0.0032,
+   "value": 0.0038,
    "verdict": "ok"
   },
   {
@@ -666,6 +666,6 @@
  "warnings": [],
  "window": [
   "2026-11-29",
-  "2026-12-29"
+  "2026-12-28"
  ]
 }

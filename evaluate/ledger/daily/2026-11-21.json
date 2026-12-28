@@ -85,6 +85,17 @@
    }
   }
  },
+ "corrections": [
+  {
+   "at": "2026-12-28T18:10:39",
+   "detail": "本档于 2026-12-20 按旧口径（date<today 即冻结）落档，当时把 final 标成 true，但该日仍有 pending=2（hk star4 一场、tg star1 一场）未结算，违反 3.46.0 断言「final 日档必须 pending==0 且有结算」。归档数字一字不改（已发布归档不改），仅追加本更正记录；该日落在 30 天展示窗口之外，不参与台账合计与门禁扫描。",
+   "final_field_is_wrong": true,
+   "pending": 2,
+   "reason": "legacy_final_mislabel",
+   "rule_version_at_write": "3.42.0",
+   "settled": 357
+  }
+ ],
  "date": "2026-11-21",
  "final": true,
  "pending": 2,
