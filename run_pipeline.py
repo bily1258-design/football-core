@@ -301,7 +301,12 @@ def main(argv=None):
     if m is None:
         m = MF.new_run(a.since or "", a.until or "", a.channels.split(","))
         MF.save(m)
-    _log("run", run_id=m["run_id"], resume=a.resume)
+    # 续跑必须沿用 manifest 记的窗口：--resume 不带 --since/--until 时 a.since/until 是 None，
+    # 直接传下去会让 compute 用 pred_window_since(None) 算窗口（实测 11-30..None，少 150 场）
+    # → 产物与全链重跑不一致（门槛 6 会 FAIL，且窗口错的那份就是「续跑版」）。
+    win = m.get("window") or {}
+    since, until = a.since or win.get("since") or "", a.until or win.get("until") or ""
+    _log("run", run_id=m["run_id"], resume=a.resume, since=since, until=until)
 
     chans = a.channels.split(",")
     order = ["ingest", "compute", "publish", "evaluate"]
@@ -312,15 +317,15 @@ def main(argv=None):
         MF.stage_start(m, st)
         try:
             if st == "ingest":
-                stage_ingest(m, a.since, a.until, source=a.source, enrich=a.enrich,
+                stage_ingest(m, since, until, source=a.source, enrich=a.enrich,
                              livedetail=a.livedetail or a.source == "net")
             elif st == "compute":
-                stage_compute(m, a.since, a.until, chans,
-                              pred_since=a.pred_since or pred_window_since(a.since))
+                stage_compute(m, since, until, chans,
+                              pred_since=a.pred_since or pred_window_since(since))
             elif st == "publish":
                 stage_publish(m, verify=a.verify)
             else:
-                stage_evaluate(m, a.since, a.until)
+                stage_evaluate(m, since, until)
         except Exception as e:  # 阶段失败要落 manifest，不留半截状态
             m["stages"][st]["status"] = "failed"
             m["stages"][st]["error"] = f"{type(e).__name__}: {e}"
