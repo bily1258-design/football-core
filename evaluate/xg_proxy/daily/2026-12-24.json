@@ -4,26 +4,26 @@
   "lh": -0.7435
  },
  "date": "2026-12-24",
- "final": false,
+ "final": true,
  "mae": {
-  "model_a": null,
-  "model_h": null,
-  "proxy_a": null,
-  "proxy_h": null
+  "model_a": 1.0129,
+  "model_h": 0.6902,
+  "proxy_a": 0.9625,
+  "proxy_h": 0.7125
  },
  "mae_delta": {
-  "a": null,
-  "h": null
+  "a": -0.0504,
+  "h": 0.0223
  },
  "n": 4,
- "n_score": 0,
+ "n_score": 4,
  "ratio": {
   "la": 1.2155,
   "lh": 0.7618
  },
  "rule": "xG 代理只读对照：不喂进 λ、不改 config、不出单；仅提供是否值得接入的证据",
  "verdict": {
-  "note": "已结算样本 n=0 < 25，不下结论",
+  "note": "已结算样本 n=4 < 25，不下结论",
   "state": "insufficient_data"
  }
 }

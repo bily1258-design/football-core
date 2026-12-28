@@ -1,5 +1,41 @@
 {
  "by_channel_star": {
+  "bd": {
+   "star1": {
+    "hit": 11,
+    "hit_rate": 0.3667,
+    "miss": 19,
+    "n": 30,
+    "pending": 1,
+    "push": 0
+   },
+   "star3": {
+    "hit": 21,
+    "hit_rate": 0.3559,
+    "miss": 38,
+    "n": 59,
+    "pending": 0,
+    "push": 0
+   },
+   "star5": {
+    "hit": 4,
+    "hit_rate": 0.25,
+    "miss": 12,
+    "n": 16,
+    "pending": 0,
+    "push": 0
+   }
+  },
+  "hg": {
+   "star1": {
+    "hit": 41,
+    "hit_rate": 0.4824,
+    "miss": 44,
+    "n": 85,
+    "pending": 1,
+    "push": 0
+   }
+  },
   "hk": {
    "star1": {
     "hit": 30,
@@ -63,10 +99,10 @@
  },
  "date": "2026-12-06",
  "final": false,
- "pending": 2,
+ "pending": 4,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
  "rule_version": "3.46.0",
- "settled": 242,
+ "settled": 432,
  "settled_ids": [
   "2912959",
   "2912961",
@@ -198,13 +234,13 @@
   "3119863"
  ],
  "watermark": {
-  "built_at": "2026-12-23 17:27:08",
+  "built_at": "2026-12-28 13:25:49",
   "dates": [
-   "2026-12-23",
-   "2026-12-24"
+   "2026-12-28",
+   "2026-12-29"
   ],
   "scope": "rebuilt_dates",
   "source": "net",
-  "total_matches": 12
+  "total_matches": 7
  }
 }

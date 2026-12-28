@@ -4,9 +4,9 @@
    "star3": {
     "hit": 0,
     "hit_rate": 0.0,
-    "miss": 3,
-    "n": 3,
-    "pending": 2,
+    "miss": 5,
+    "n": 5,
+    "pending": 0,
     "push": 0
    },
    "star5": {
@@ -20,21 +20,21 @@
   },
   "hg": {
    "star1": {
-    "hit": 3,
-    "hit_rate": 0.6,
+    "hit": 5,
+    "hit_rate": 0.7143,
     "miss": 2,
-    "n": 5,
-    "pending": 2,
+    "n": 7,
+    "pending": 0,
     "push": 0
    }
   },
   "hk": {
    "star1": {
     "hit": 2,
-    "hit_rate": 0.4,
-    "miss": 3,
-    "n": 5,
-    "pending": 2,
+    "hit_rate": 0.2857,
+    "miss": 5,
+    "n": 7,
+    "pending": 0,
     "push": 0
    },
    "star4": {
@@ -74,21 +74,21 @@
     "push": 0
    },
    "star3": {
-    "hit": 2,
+    "hit": 4,
     "hit_rate": 1.0,
     "miss": 0,
-    "n": 2,
-    "pending": 2,
+    "n": 4,
+    "pending": 0,
     "push": 0
    }
   }
  },
  "date": "2026-12-23",
- "final": false,
- "pending": 8,
+ "final": true,
+ "pending": 0,
  "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
  "rule_version": "3.46.0",
- "settled": 27,
+ "settled": 35,
  "settled_ids": [
   "3007120",
   "3023559",
@@ -96,16 +96,18 @@
   "3023865",
   "3099692",
   "3119993",
-  "3120006"
+  "3120006",
+  "3124410",
+  "3124411"
  ],
  "watermark": {
-  "built_at": "2026-12-23 17:27:08",
+  "built_at": "2026-12-24 13:39:24",
   "dates": [
-   "2026-12-23",
-   "2026-12-24"
+   "2026-12-24",
+   "2026-12-25"
   ],
   "scope": "rebuilt_dates",
   "source": "net",
-  "total_matches": 12
+  "total_matches": 0
  }
 }

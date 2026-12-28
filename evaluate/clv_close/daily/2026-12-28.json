@@ -1,0 +1,29 @@
+{
+ "ah": {
+  "mean_clv": 0.0098,
+  "n": 3,
+  "share_positive": 0.6667
+ },
+ "by_channel": {
+  "hg": {
+   "mean_clv": 0.0098,
+   "n": 3,
+   "share_positive": 0.6667
+  },
+  "hk": {
+   "mean_clv": 0.003,
+   "n": 312,
+   "share_positive": 0.5609
+  }
+ },
+ "date": "2026-12-28",
+ "final": false,
+ "mean_clv": 0.003,
+ "n": 312,
+ "n_snapshots": 668,
+ "out_ts": "2026-12-28 13:25:40",
+ "rule": "CLV 只读，不进生产阈值；auto_apply=false；样本不足时报 insufficient_history",
+ "share_positive": 0.5609,
+ "skipped": 1264,
+ "status": "ok"
+}

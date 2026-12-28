@@ -137,8 +137,14 @@ def stage_compute(m, since, until, channels, pred_since=None):
     # 方案 B（2026-12-23）：快照缺北单盘口的历史场次，用 ingest/bd_history 表补「让球数」。
     # 只补空（有 SP 的快照盘口不动），补上的带 src="bd_history"、没有水位 → 只评方向与星级。
     # 不补的话 30 天窗口 1759 场里仅 144 场带北单盘，其余 bd/hg/jz 全 skipped。
+    # 新克隆 / 未回填 bd_history 时 hcp_map() 会 raise：不能让整条管道死在这里。
+    # 失败 → 记进 stage summary（bd_hist.error），退回「只用快照自带盘口」的 3.45.0 行为。
     from ingest import bd_hist
-    bd_hist_st = bd_hist.fill_facts(facts)
+    try:
+        bd_hist_st = bd_hist.fill_facts(facts)
+    except Exception as e:
+        bd_hist_st = {"error": f"{type(e).__name__}: {e}", "n_facts": len(facts)}
+        print(f"[warn] bd_history 补盘口跳过：{bd_hist_st['error']}", file=sys.stderr)
     t0 = time.time()
     preds = pipeline.run(facts, channels=tuple(channels))
     legs, dropped = parlay.build_legs(preds, min_date=since)

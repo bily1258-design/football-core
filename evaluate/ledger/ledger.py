@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 from datetime import date
 import sqlite3
 import sys
@@ -27,6 +28,8 @@ DB = ROOT / "ingest" / "football.db"
 PRED = ROOT / "dist" / "predictions.json"
 OUT = ROOT / "evaluate" / "ledger" / "ledger.json"
 DAILY = ROOT / "evaluate" / "ledger" / "daily"
+# 已发布终档被 --rebuild-daily 重写时，旧档整份留档在这里（append-only，永不删）。
+SUPERSEDED = DAILY / "_superseded"
 MANIFEST = ROOT / "manifest.json"
 
 RULE = "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩"
@@ -170,6 +173,25 @@ def main() -> int:
                "by_channel_star": dws}
         f = DAILY / f"{d}.json"
         old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+        # ★ 已发布终档（final:true）永不就地改写：那是当天发出方向的唯一凭证。
+        #   --rebuild-daily 也只允许「留档 + 追加更正记录」：旧档整份落到
+        #   daily/_superseded/<date>.<ts>.json，新档 corrections[] 追加一条
+        #   （旧的 by_channel_star 与 settled 一并留在新档里，可逐档对照）。
+        superseded_note = None
+        if old and old.get("final") and a.rebuild_daily:
+            SUPERSEDED.mkdir(parents=True, exist_ok=True)
+            bak = SUPERSEDED / f"{d}.{time.strftime('%Y%m%dT%H%M%S')}.json"
+            bak.write_text(json.dumps(old, ensure_ascii=False, sort_keys=True, indent=1),
+                           encoding="utf-8")
+            superseded_note = {
+                "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "reason": "rebuild-daily",
+                "backup": str(bak.relative_to(ROOT)),
+                "old_settled": old.get("settled"),
+                "old_settled_ids": old.get("settled_ids"),
+                "old_rule_version": old.get("rule_version"),
+                "old_by_channel_star": old.get("by_channel_star"),
+            }
         if old and old.get("final") and not a.rebuild_daily:
             same = old.get("by_channel_star") == dws
             # 规则版本变了（如撤档 / 抬 floor / 合并档位）→ 星级分布按定义会变，这不是漂移：
@@ -216,12 +238,16 @@ def main() -> int:
             auth_ws = old.get("by_channel_star") or {}
             total_settled += int(old.get("settled") or 0)
         else:
+            if superseded_note:
+                # 追加式更正：保留历史更正记录，不覆盖（已发布终档的唯一合法改写路径）
+                doc["corrections"] = list((old or {}).get("corrections") or []) + [superseded_note]
             f.write_text(json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1),
                          encoding="utf-8")
             idx.append({"date": d, "file": f.name, "settled": settled,
                         "recomputed": settled, "recomputed_today": settled,
                         "recheck": "updated" if old else "written",
-                        "final": final})
+                        "final": final,
+                        **({"superseded": superseded_note["backup"]} if superseded_note else {})})
             auth_ws = dws
             total_settled += settled
         for ch, stars in (auth_ws or {}).items():
@@ -250,7 +276,8 @@ def main() -> int:
     out["daily_note"] = ("按日归档 evaluate/ledger/daily/<date>.json：一天一档；"
                          "只有 pending==0 且 settled>0 的日才落 final 终档、终档不可变（补录未回齐前可重写）；"
                          "台账合计 = Σ 终档（当时发出的方向、冻结）+ Σ 未终档日（今日规则、可重算）；"
-                         "终档与新算不一致只进 daily_drift 不覆盖；--rebuild-daily 才强制重写；"
+                         "终档与新算不一致只进 daily_drift 不覆盖；--rebuild-daily 才强制重写，"
+                         "但重写前旧档整份留到 daily/_superseded/<date>.<ts>.json 并在新档追加 corrections 记录；"
                          "日档 rule_version 与当前规则不同且「重算场次集合 ⊆ 终档集合」→ 记 rule_changed"
                          "（历史等级冻结、不算漂移，rule_changed.ids_dropped 记缩了多少场），"
                          "只有重算多出终档没有的场次或同规则下聚合不一致才算漂移；"

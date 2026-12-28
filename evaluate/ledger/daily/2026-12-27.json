@@ -1,0 +1,142 @@
+{
+ "by_channel_star": {
+  "bd": {
+   "star1": {
+    "hit": 1,
+    "hit_rate": 0.5,
+    "miss": 1,
+    "n": 2,
+    "pending": 0,
+    "push": 0
+   },
+   "star3": {
+    "hit": 5,
+    "hit_rate": 0.3846,
+    "miss": 8,
+    "n": 13,
+    "pending": 0,
+    "push": 0
+   },
+   "star5": {
+    "hit": 1,
+    "hit_rate": 0.25,
+    "miss": 3,
+    "n": 4,
+    "pending": 0,
+    "push": 0
+   }
+  },
+  "hg": {
+   "star1": {
+    "hit": 8,
+    "hit_rate": 0.6154,
+    "miss": 5,
+    "n": 13,
+    "pending": 0,
+    "push": 0
+   }
+  },
+  "hk": {
+   "star1": {
+    "hit": 5,
+    "hit_rate": 0.3571,
+    "miss": 9,
+    "n": 14,
+    "pending": 0,
+    "push": 0
+   },
+   "star4": {
+    "hit": 4,
+    "hit_rate": 0.6667,
+    "miss": 2,
+    "n": 6,
+    "pending": 0,
+    "push": 0
+   },
+   "star5": {
+    "hit": 1,
+    "hit_rate": 1.0,
+    "miss": 0,
+    "n": 1,
+    "pending": 0,
+    "push": 0
+   }
+  },
+  "jz": {
+   "star1": {
+    "hit": 1,
+    "hit_rate": 0.1667,
+    "miss": 5,
+    "n": 6,
+    "pending": 0,
+    "push": 0
+   }
+  },
+  "tg": {
+   "star1": {
+    "hit": 7,
+    "hit_rate": 0.5,
+    "miss": 7,
+    "n": 14,
+    "pending": 0,
+    "push": 0
+   },
+   "star3": {
+    "hit": 4,
+    "hit_rate": 0.6667,
+    "miss": 2,
+    "n": 6,
+    "pending": 0,
+    "push": 0
+   },
+   "star5": {
+    "hit": 1,
+    "hit_rate": 0.5,
+    "miss": 1,
+    "n": 2,
+    "pending": 0,
+    "push": 0
+   }
+  }
+ },
+ "date": "2026-12-27",
+ "final": true,
+ "pending": 0,
+ "rule": "各频道独立结算；命中率不跨频道合并；tg 为覆盖概率非中奖率；★0 观望不计战绩",
+ "rule_version": "3.46.0",
+ "settled": 81,
+ "settled_ids": [
+  "3002151",
+  "3002152",
+  "3003656",
+  "3003659",
+  "3003663",
+  "3003664",
+  "3004010",
+  "3004014",
+  "3004017",
+  "3023573",
+  "3023872",
+  "3023874",
+  "3040885",
+  "3040886",
+  "3040887",
+  "3040889",
+  "3040890",
+  "3040891",
+  "3040892",
+  "3040894",
+  "3041420",
+  "3041421"
+ ],
+ "watermark": {
+  "built_at": "2026-12-28 13:25:49",
+  "dates": [
+   "2026-12-28",
+   "2026-12-29"
+  ],
+  "scope": "rebuilt_dates",
+  "source": "net",
+  "total_matches": 7
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "corr": {
+  "la": 0.4199,
+  "lh": 0.4977
+ },
+ "date": "2026-12-27",
+ "final": false,
+ "mae": {
+  "model_a": 1.1695,
+  "model_h": 1.1618,
+  "proxy_a": 1.0786,
+  "proxy_h": 1.5143
+ },
+ "mae_delta": {
+  "a": -0.0909,
+  "h": 0.3525
+ },
+ "n": 21,
+ "n_score": 7,
+ "ratio": {
+  "la": 1.1212,
+  "lh": 0.9299
+ },
+ "rule": "xG 代理只读对照：不喂进 λ、不改 config、不出单；仅提供是否值得接入的证据",
+ "verdict": {
+  "note": "已结算样本 n=7 < 25，不下结论",
+  "state": "insufficient_data"
+ }
+}
