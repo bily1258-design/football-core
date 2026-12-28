@@ -43,11 +43,20 @@ def hist_map():
 
 
 def rows_of(channel, since, until):
+    """按**生产口径**出样本：只留真正会发出去的星（star≥1 且非 gap_watch）。
+
+    judge 原稿 B2 指出的口径错：旧版只调 `_star_of_raw`，不过 `apply_adjust`
+    （深盘 ★0）也不看 `gap_watch`（prob < p_floor 的观望行）。生产实测
+    （dist/predictions.json，1577 场）里有 927 hk / 565 hg / 166 bd 行是
+    ★1 但 `gap_watch:true` —— 那些行不是「发出的方向」，混进 ★1 会让 ★1
+    命中率失真。现在与 `compute.predict.channels` 完全同口径。
+    """
     from compute.predict import channels as ch_mod
     from compute.predict import stars as star_mod
     hmap = hist_map()
     facts = dbmod.facts_from_db(since, until)
-    rows, sk = [], {"no_score": 0, "no_bd": 0, "skip": 0, "backfilled": 0, "had_price": 0}
+    rows, sk = [], {"no_score": 0, "no_bd": 0, "skip": 0, "backfilled": 0, "had_price": 0,
+                    "star0_watch": 0, "gap_watch": 0}
     for f0 in facts:
         sc = _score(f0.get("score") or "")
         if not sc:
@@ -87,7 +96,11 @@ def rows_of(channel, since, until):
             sk["skip"] += 1
             continue
         raw = star_mod._star_of_raw(channel, float(p), None)
-        rows.append((float(p), int(raw), int(hit)))
+        st, _notes = star_mod.apply_adjust(raw, handicap=rec.get("handicap"))
+        if st < 1:                                          # 深盘观望：台账/清单都不发（star 0）
+            sk["star0_watch"] += 1
+            continue
+        rows.append((float(p), int(st), int(hit), bool(rec.get("gap_watch"))))
     return rows, sk
 
 
@@ -101,36 +114,57 @@ def z2(k1, n1, k2, n2):
 
 
 def report(channel, rows, sk):
-    by = {}
-    for p, s, h in rows:
-        b = by.setdefault(s, [0, 0])
-        b[0] += 1
-        b[1] += h
-    n = len(rows)
-    hit = sum(h for _, _, h in rows) / n if n else 0
-    print(f"== {channel} n={n} overall={hit:.3f}  {json.dumps(sk, ensure_ascii=False)}")
+    """rows = [(prob, star, hit, gap_watch)]。
+
+    台账/清单只结算 star≥1 的行（`ledger.py:114`），但其中 prob < p_floor 的
+    行会带 ⚠️ 观望标记（`gap_watch:true`）——用户口径是「避雷场次照推、计入
+    战绩」。所以两套数都打：`全部`（与台账同口径）与 `非观望`（gap_watch=false）。
+    """
+    def _tbl(sel):
+        by = {}
+        for p, s, h, g in sel:
+            b = by.setdefault(s, [0, 0])
+            b[0] += 1
+            b[1] += h
+        return by
+
+    allrows = list(rows)
+    norows = [r for r in allrows if not r[3]]
+    sk["gap_watch"] = len(allrows) - len(norows)
+    out = {}
+    for tag, sel in (("全部", allrows), ("非观望", norows)):
+        by = _tbl(sel)
+        n = len(sel)
+        hit = sum(r[2] for r in sel) / n if n else 0
+        print(f"== {channel} [{tag}] n={n} overall={hit:.3f}  {json.dumps(sk, ensure_ascii=False)}")
+        stars = sorted(by)
+        for s in reversed(stars):
+            cnt, h = by[s]
+            print(f"   ★{s} n={cnt:5d} hit={h / cnt * 100:.1f}%")
+        zs = []
+        for i in range(len(stars) - 1):
+            lo, hi = stars[i], stars[i + 1]
+            z = z2(by[hi][1], by[hi][0], by[lo][1], by[lo][0])
+            zs.append({"hi": hi, "lo": lo, "z": (round(z, 2) if z is not None else None)})
+        print("   z_adjacent", zs)
+        out[tag] = {"n": n, "overall": hit, "tiers": {str(k): v for k, v in by.items()}, "z": zs}
+    by, n = _tbl(allrows), len(allrows)
+    hit = sum(r[2] for r in allrows) / n if n else 0
     stars = sorted(by)
-    for s in reversed(stars):
-        cnt, h = by[s]
-        print(f"   ★{s} n={cnt:5d} hit={h / cnt * 100:.1f}%")
-    zs = []
-    for i in range(len(stars) - 1):
-        lo, hi = stars[i], stars[i + 1]
-        z = z2(by[hi][1], by[hi][0], by[lo][1], by[lo][0])
-        zs.append({"hi": hi, "lo": lo, "z": (round(z, 2) if z is not None else None)})
-    print("   z_adjacent", zs)
-    ps = sorted(p for p, _, _ in rows)
+    zs = out["全部"]["z"]
+    ps = sorted(p for p, _, _, _ in rows)
     if not ps:                                  # 空样本直接返回，别在 drop>0 时 IndexError
         print("   (空样本，跳过地板扫描)")
-        return {"n": 0, "overall": 0.0, "tiers": {}, "z": zs}
+        return {"n": 0, "overall": 0.0, "tiers": {}, "z": zs, "by_subset": out}
     for drop in (0, 5, 10, 15, 20, 30, 40):
         cut = -1 if drop == 0 else ps[int(n * drop / 100)]
-        keep = [(p, h) for p, _, h in rows if p >= cut]
+        keep = [(p, h) for p, _, h, g in rows if p >= cut and not g]
         if not keep:
             continue
         h = sum(x[1] for x in keep) / len(keep)
         print(f"   drop {drop:2d}% cut={cut:.4f} n={len(keep):5d} hit={h * 100:.1f}%")
-    return {"n": n, "overall": hit, "tiers": {str(k): v for k, v in by.items()}, "z": zs}
+    return {"n": n, "overall": hit, "tiers": {str(k): v for k, v in by.items()}, "z": zs,
+            "by_subset": out}
 
 
 def main():

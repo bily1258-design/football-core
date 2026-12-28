@@ -106,6 +106,9 @@ def main() -> int:
     # 每日落结算的场次 id（去重）：日档漂移判定用「场次集合」比「场数」强，
     # 单纯数量相等可能掩盖「漏一场又补一场」的真实数据漂移。
     day_ids = defaultdict(set)
+    # 逐场结果（fid → hit/miss/push）。judge round-2 F6：只比「场次集合」会漏掉
+    # 「同一场次命中↔未中翻转」这种真漂移（集合没变、比分却变了）。
+    day_res = defaultdict(dict)
     for r in rows:
         pair = info.get(str(r.get("fid")))
         sc = parse_score(pair[0] if pair else "")
@@ -125,6 +128,7 @@ def main() -> int:
             b[res] += 1
             if day:
                 day_ids[day].add(str(r.get("fid")))
+                day_res[day][f"{r.get('fid')}:{ch}"] = res
 
     DAILY.mkdir(parents=True, exist_ok=True)
     # ── 按日归档（候补④）：一天一档，只写一次、不可变。
@@ -167,6 +171,7 @@ def main() -> int:
                "watermark": pred.get("watermark") or _ingest_watermark(),
                "settled": settled,
                "settled_ids": sorted(day_ids.get(d, ())),
+               "settled_res": dict(sorted(day_res.get(d, {}).items())),
                "pending": pend,
                "final": final,
                "rule": RULE,
@@ -213,7 +218,20 @@ def main() -> int:
                 id_mode = "count"
             frozen_ok = rv_changed and ids_same            # 集合相同、只是星级形状变了
             shrink_ok = rv_changed and not extra           # 集合只变小（重算 ⊆ 终档）
-            if not same and not (frozen_ok or shrink_ok):
+            # F6：逐场结果比对。集合没变但命中↔未中翻转 = 比分/盘口被改，是真漂移。
+            old_res = old.get("settled_res") or {}
+            new_res = doc.get("settled_res") or {}
+            flipped = sorted(k for k in set(old_res) & set(new_res)
+                             if old_res[k] != new_res[k])
+            res_mode = "res" if (old_res and new_res) else "ids"
+            if flipped:
+                drift.append({"date": d, "archived_settled": old.get("settled"),
+                              "recomputed_settled": settled,
+                              "result_flipped": flipped[:20],
+                              "result_flipped_n": len(flipped),
+                              "archived_rule_version": old_rv,
+                              "rule_version": rule_rv})
+            elif not same and not (frozen_ok or shrink_ok):
                 drift.append({"date": d, "archived_settled": old.get("settled"),
                               "recomputed_settled": settled,
                               "too_many_ids": extra,
@@ -223,13 +241,14 @@ def main() -> int:
                      # 终档为准：台账取用的合计就是终档值（不可变），今日重算值另存备查
                      "recomputed": old.get("settled"),
                      "recomputed_today": settled,
-                     "recheck": "same" if same else
-                                ("rule_changed" if (frozen_ok or shrink_ok) else "drift"),
+                     "recheck": ("drift" if flipped else ("same" if same else
+                                ("rule_changed" if (frozen_ok or shrink_ok) else "drift"))),
                      "final": True}
             if frozen_ok or shrink_ok:
                 # 星档差异被冻结丢弃，至少留下「哪些频道形状变了」和缩了多少场，好和真漂移区分开
                 entry["rule_changed"] = {
                     "from": old_rv, "to": rule_rv, "id_check": id_mode,
+                    "result_check": res_mode,
                     "ids_dropped": len(gone), "ids_added": len(extra),
                     "star_changed": sorted(
                         ch for ch in set(old.get("by_channel_star") or {}) | set(dws)
@@ -281,6 +300,8 @@ def main() -> int:
                          "日档 rule_version 与当前规则不同且「重算场次集合 ⊆ 终档集合」→ 记 rule_changed"
                          "（历史等级冻结、不算漂移，rule_changed.ids_dropped 记缩了多少场），"
                          "只有重算多出终档没有的场次或同规则下聚合不一致才算漂移；"
+                         "新日档还带 settled_res（逐 fid 命中/未中），与终档逐场比对，"
+                         "集合没变但命中↔未中翻转同样算漂移（result_flipped）；"
                          "旧档缺 rule_version 不享受该豁免")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)

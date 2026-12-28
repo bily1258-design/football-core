@@ -19,6 +19,18 @@ from __future__ import annotations
 from ingest import db as dbmod
 
 _CACHE = None
+_DATE_CACHE = None
+
+
+def _date_map():
+    """fid → 北单销售日（`bd_history.date`）。只给 fill_facts 的可用性守卫用。"""
+    global _DATE_CACHE
+    if _DATE_CACHE is not None:
+        return _DATE_CACHE
+    c = dbmod.conn()
+    rows = list(c.execute("SELECT fid, date FROM bd_history"))
+    _DATE_CACHE = {str(fid): d for fid, d in rows if d}
+    return _DATE_CACHE
 
 
 def hcp_map(refresh=False):
@@ -48,8 +60,9 @@ def fill_facts(facts, refresh=False):
     返回 {"filled_bd": n, "filled_hg": n, "had_bd": n, "had_hg": n, "no_row": n, "n_facts": n}
     """
     hmap = hcp_map(refresh=refresh)
+    dmap = _date_map()
     st = {"filled_bd": 0, "filled_hg": 0, "had_bd": 0, "had_hg": 0, "no_row": 0,
-          "n_facts": len(facts)}
+          "refused_lookahead": 0, "n_facts": len(facts)}
     for f in facts:
         fid = f.get("fid") or f.get("id")
         mk = f.get("markets")
@@ -58,6 +71,13 @@ def fill_facts(facts, refresh=False):
         have = hmap.get(str(fid)) if fid else None
         if not have:
             st["no_row"] += 1
+        # 可用性守卫（judge round-2 F11）：北单销售日**晚于**比赛日 → 这个盘口当时还没开售，
+        # 拿它当「赛前已知」就是前视泄漏。宁可少补一格，也不能把未来信息塞进历史日档。
+        _bd_date = dmap.get(str(fid)) if fid else None
+        _fdate = f.get("date") or ""
+        if _bd_date and _fdate and str(_bd_date) > str(_fdate):
+            st["refused_lookahead"] += 1
+            continue
         bd = mk.get("bd")
         if not isinstance(bd, dict):
             bd = mk["bd"] = {}
