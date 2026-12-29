@@ -84,7 +84,18 @@ let _calMonth = null;
 let _hiddenWatch = 0;   // 本轮列表被隐藏的观望场次数, 用于在计数旁给「显示」开关
 
 /* ───────── 数据取值（后端字段原样，不重算） ───────── */
-const todayStr = () => (ST.data.meta && ST.data.meta.today) || new Date().toISOString().slice(0, 10);
+/* meta.today 是「最后一个有结算结果的日子」，不是「运行日」（gen_v2 里
+   anchor = generated_at[:10]，隔天看就是旧值）。所以：
+     · dateOf('today') 仍锚 meta.today —— 默认落点必须在「有场次的那天」，
+       否则数据过期时首屏直接空白（无场次）。
+     · 但 今天/明天/昨天 这三个**相对词**必须按真实系统时钟算，否则隔天打开
+       会把 12-29 印成「明天」——在投注看板上日期标签写错就是下错日子。 */
+function todayStr() {                       // 相对词的锚：真实今天
+  const p = n => String(n).padStart(2, '0');
+  const d = new Date();
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+const dataDay = () => (ST.data.meta && ST.data.meta.today) || todayStr();
 function shiftDate(s, k) {
   const t = new Date(s + 'T12:00:00');
   t.setDate(t.getDate() + k);
@@ -92,7 +103,7 @@ function shiftDate(s, k) {
   return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate());
 }
 function dateOf(key) {
-  const t = todayStr();
+  const t = dataDay();
   if (key === 'today') return t;
   if (key === 'tomorrow') return shiftDate(t, 1);
   if (key === 'yesterday') return shiftDate(t, -1);
@@ -353,7 +364,6 @@ function renderNav() {
 }
 function renderDates() {
   const box = $('#dates'); if (!box) return;
-  const t = todayStr();
   const quick = ['tomorrow', 'today', 'yesterday'];
   let html = quick.map(k => {
     const iso = dateOf(k), has = dayCount(iso) > 0, lab = dLabel(iso);
@@ -361,8 +371,12 @@ function renderDates() {
     return `<button class="date-quick" data-d="${iso}" aria-pressed="${ST.date === k || ST.date === iso}"><b>${lab}</b><small>${iso.slice(5).replace('-', '.')}${has ? '' : ' · 无场次'}</small></button>`;
   }).join('');
   // 「全部 / 近 40 天」这一格撤掉：跨日汇总不是常用口径，需要时走日历里的「全部日期」
-  if (!isAll() && ['tomorrow', 'today', 'yesterday'].indexOf(ST.date) < 0 && dateOf(ST.date) !== t) {
-    html += `<button class="date-quick" data-d="${esc(dateOf(ST.date))}" aria-pressed="true"><b>${esc(dLabel(dateOf(ST.date)))}</b><small>${esc(dateOf(ST.date).slice(5).replace('-', '.'))}</small></button>`;
+  // 额外 chip 只在「当前所选日期不等于上面三格中任何一个」时出现，
+  // 否则会和某一格同 ISO 同标签重复显示（round-3 F1）。
+  const quickIso = quick.map(dateOf);
+  const selIso = isAll() ? '' : dateOf(ST.date);
+  if (selIso && quickIso.indexOf(selIso) < 0) {
+    html += `<button class="date-quick" data-d="${esc(selIso)}" aria-pressed="true"><b>${esc(dLabel(selIso))}</b><small>${esc(selIso.slice(5).replace('-', '.'))}</small></button>`;
   }
   html += `<button class="cal-btn" id="calBtn" aria-label="打开日历选日期"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>日历</button>`;
   // 「全部日期」补齐期间给进度：ST.dayLoad 由 _loadAll 维护（loaded==total 时自动消失）
@@ -414,7 +428,9 @@ function ovChartHTML() {
   /* 数据源 = 后端 daily 块（候补⑨）：首屏就能画，不必等历史日块；前端不重算 */
   const dyBy = {};
   dyRows.forEach(r => { if (r && r.d) dyBy[r.d] = r; });
-  const t = todayStr(), days = [];
+  // 图表窗口锚「有数据的那天」（meta.today），不用系统时钟：
+  // 否则隔天打开会把最后一个有结算的日推到窗口最左、右端多出一格空点。
+  const t = dataDay(), days = [];
   for (let i = 13; i >= 0; i--) days.push(shiftDate(t, -i));
   const pts = days.map(iso => {
     const c = (((dyBy[iso] || {}).ch) || {})[ch] || null;
@@ -746,7 +762,7 @@ function urlQS(extra) {
 async function syncParDate() {
   if (ST.ch !== 'par') return;
   const dv = dateOf(ST.date);
-  const pick = (!dv || dv === 'all' || dv === todayStr()) ? '' : dv;
+  const pick = (!dv || dv === 'all' || dv === dataDay()) ? '' : dv;
   if (pick === (ST.par.view || '')) return;
   ST.par.view = pick;
   if (pick) await pvLoadSnap(pick);
@@ -755,7 +771,7 @@ async function syncParDate() {
 /* 顶部日期条 → 组票视图跟随: 选历史销售日则读该日重算快照, 选今天/全部则回最新票面 */
 function parFollowDate() {
   const dv = dateOf(ST.date);
-  const pick = (!dv || dv === 'all' || dv === todayStr()) ? '' : dv;
+  const pick = (!dv || dv === 'all' || dv === dataDay()) ? '' : dv;
   ST.par.view = pick;
   const done = () => {
     render();
@@ -1139,7 +1155,7 @@ function bind() {
     const dd = cl('[data-d]');
     if (dd) {
       const v = dd.dataset.d;
-      ST.date = v === todayStr() ? 'today' : v;
+      ST.date = v === dataDay() ? 'today' : v;
       ST.pageSize = PAGE;
       closeCal();
       const _done = () => {
@@ -1352,7 +1368,7 @@ async function boot() {
     const t = qs('tab');
     if (t && DIRKEYS.indexOf(t) >= 0) ST.ch = t;
     const d = qs('date');
-    if (d) ST.date = d === todayStr() ? 'today' : d;
+    if (d) ST.date = d === dataDay() ? 'today' : d;
     const s = qs('star');
     if (s != null) ST.minStar = +s || 0;
     const psc = qs('scope'); if (psc === 'all') ST.date = 'all';
@@ -1361,7 +1377,7 @@ async function boot() {
     const pdate = qs('pdate'); if (pdate) ST.par.view = pdate;   // 深链指定历史销售日 → 读该日快照
     if (ST.ch === 'par' && !pdate && ST.date !== 'all' && ST.date !== 'today') {
       const dIso = dateOf(ST.date);
-      if (dIso && dIso !== todayStr()) ST.par.view = dIso;       // 组票页直接带日期 → 组票跟随该销售日
+      if (dIso && dIso !== dataDay()) ST.par.view = dIso;        // 组票页直接带日期 → 组票跟随该销售日
     }
     if (ST.ch === 'par') ST.par.chan = ST.par.chan || 'hg';
   }

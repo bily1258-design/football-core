@@ -119,6 +119,24 @@ print("both_bn_jn", len(both))
     ok(/inScroller/.test(mdom), "横向滚动容器（tab 条）内的超宽不算溢出");
     ok(/if mobile and v\["cols"\] > 1:/.test(mdom), "移动端非单列判失败");
 
+    // ⑤ 日期条标签口径（round-3 F1）：meta.today 是「最后一个有结算结果的日子」
+    //    （gen_v2: anchor = generated_at[:10]），隔天打开就成旧值。若用它当
+    //    「今天」的锚，12-29 会被印成「明天」——投注看板日期标签写错就是下错日子。
+    //    口径：相对词（今天/明天/昨天）锚真实系统时钟；默认落点仍锚 meta.today
+    //    （否则数据过期时首屏空白）。且额外 chip 只在选中日不等于那三格时出现。
+    ok(/function todayStr\(\)/.test(js) && /new Date\(\)/.test(js.slice(js.indexOf("function todayStr()"))),
+      "todayStr() 读系统时钟（相对词不锚 meta.today）");
+    ok(/const dataDay = \(\) => \(ST\.data\.meta && ST\.data\.meta\.today\)/.test(js),
+      "dataDay() 单独保留 meta.today 作默认落点");
+    ok(/function dateOf\(key\) \{\s*\n\s*const t = dataDay\(\);/.test(js),
+      "dateOf('today') 仍锚 meta.today（数据过期时首屏不空白）");
+    ok(/const t = todayStr\(\);\s*\n\s*if \(iso === t\) return '今天';/.test(js),
+      "dLabel 的相对词锚系统时钟");
+    ok(/const quickIso = quick\.map\(dateOf\);/.test(js) && /quickIso\.indexOf\(selIso\) < 0/.test(js),
+      "额外 chip 与三格去重（不再出现两个「明天 12.29」）");
+    ok(!/ST\.date = v === todayStr\(\) \? 'today' : v;/.test(js),
+      "ST.date 归一改锚 dataDay（否则点「明天」会跳回 meta.today）");
+
     return { passed: total - failures.length, total, failures };
   },
 };
