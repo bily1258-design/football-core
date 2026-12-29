@@ -245,7 +245,7 @@ function starIcoRow(n) {
 function starInline(n) { return `<span class="stars sm" aria-label="信心 ${n || 0} 星">${starIcoRow(n)}</span>`; }
 function starHTML(n) {
   n = Math.max(0, Math.min(5, n || 0));
-  return `<span class="stars" aria-label="信心 ${n} 星">${starIcoRow(n)}<em>${n}/5</em></span>`;
+  return `<span class="stars" aria-label="信心 ${n} 星">${starIcoRow(n)}</span>`;
 }
 // 命中/未中统一成 48px 透明底圆章(样式见 v2.css .badge)；观望不挂右上角角标
 function badgeHTML(b) {
@@ -515,6 +515,23 @@ function focusHTML() {
   return head + noteOff + `<div id="focusList" style="display:grid;gap:6px">${rows}</div>`
     + `<p style="margin:8px 0 0;color:var(--ink-3);font-size:.72rem">点任一场跳到该频道并打开 AI 推演；仅列非观望、≥${FOCUS_MIN_STARS} 星；第一条为最高概率（单关首选）。</p>`;
 }
+
+/* 2026-12-29 round-3 F10：星级刻度不解释，缺档看着像数据缺失 → 展开态给档位图例 */
+function starLegendHTML() {
+  const chKey = ST.ch === 'par' ? ST.par.chan : ST.ch;
+  const chSum = ((ST.data || {}).channels || {})[chKey] || {};
+  const st = chSum.stars || {};
+  const row = [5, 4, 3, 2, 1].map(n => {
+    const o = st[String(n)] || {};
+    const nTxt = (o.n == null || o.n === 0) ? '<b>不出档</b>' : `<b>${o.n}</b> 场 · ${o.rate == null ? '—' : o.rate + '%'}`;
+    return `<div class="stlg-row${(o.n == null || o.n === 0) ? ' off' : ''}"><span class="stlg-star">${'★'.repeat(n)}</span><span class="stlg-n">${nTxt}</span></div>`;
+  }).join('');
+  const rule = ((ST.data || {}).star_rule || {}).text || '';
+  return `<div class="stlg"><div class="stlg-head">本频道星级刻度（<b>${esc((CH[chKey] || {}).name || chKey)}</b>）</div>${row}`
+    + `<div class="stlg-note">「不出档」= 当前规则下该档位阈值高于地板且区间为空，或整档被撤回（不是数据缺失）；★ 是赛前信息刻度，不是命中率承诺。</div>`
+    + (rule ? `<div class="stlg-rule">${esc(rule)}</div>` : '') + `</div>`;
+}
+
 function renderOverview() {
   const chKey = ST.ch;
   const isDirCh = chKey === 'bd' || chKey === 'hg' || chKey === 'jz';
@@ -523,7 +540,13 @@ function renderOverview() {
   const done = list.filter(isFin).length;
   const chObj = CH[chKey] || CH.bd;
   const isPar = chKey === 'par';
-  $('#ovMini').textContent = `${isAll() ? '近 ' + ((ST.data.meta || {}).days || 40) + ' 天' : (d || '').slice(5)} · ${list.length} 场 · 完场 ${done}`;
+  /* 2026-12-29 round-3 F12/F11：折叠态只写场次数等于没有信息，命中率又只在展开后才可见
+     → 摘要行带「本频道累计命中率」与「当日最高星」，折叠也能读到关键结论 */
+  const chSum = ((ST.data || {}).channels || {})[chKey === 'par' ? ST.par.chan : chKey] || {};
+  const sumTxt = (chSum.rate != null)
+    ? ` · 累计命中 ${chSum.rate}% (${chSum.hit}/${chSum.n})` : ' · 累计命中 —';
+  const maxStar = list.reduce((mx, r) => { const b = chOf(r, chKey === 'par' ? ST.par.chan : chKey); return (b && b.star > mx) ? b.star : mx; }, 0);
+  $('#ovMini').textContent = `${isAll() ? '近 ' + ((ST.data.meta || {}).days || 40) + ' 天' : (d || '').slice(5)} · ${list.length} 场 · 完场 ${done}${maxStar ? ' · 最高 ★' + maxStar : ''}${sumTxt}`;
   $('#ovLead').innerHTML = isPar
     ? `串关是<b>视图层组票</b>：按各频道独立引擎算出的方向取腿成串（后端 parlay_view），<b>不统计单频道命中率</b>，也不会把四个频道的腿合在一起算准确率；要看命中率请切 北单 / 胜负过关 / 竞足。`
     : `当前频道 <b>${esc(chObj.name)}</b>：${esc(chObj.note)} 切频道会按该引擎<b>重新计算</b>，不复用其它频道结论；各频道命中率独立统计，不合并。`;
@@ -555,6 +578,9 @@ function renderOverview() {
       + `<div class="metric"><b class="tabular">${pctCell}</b><small>${pctNote}</small></div>`
       + cumLine() + ydayLine();
   $('#ovChart').innerHTML = ovChartHTML();
+  let lgBox = $('#starLegendBox');
+  if (!lgBox) { lgBox = document.createElement('div'); lgBox.id = 'starLegendBox'; const a = $('#ovChart'); a.parentNode.insertBefore(lgBox, a.nextSibling); }
+  lgBox.innerHTML = starLegendHTML();
   const anchor = $('#ovChart');
   let box = $('#focusBox');
   if (!box) { box = document.createElement('div'); box.id = 'focusBox'; anchor.parentNode.insertBefore(box, anchor.nextSibling); }
@@ -604,8 +630,8 @@ function probBlocks(r) {
 }
 function cardHTML(r) {
   const b = chOf(r, ST.ch) || (ST.ch === 'ov' ? ovSynth(r) : {});
-  const rkH = ST.rank ? `<span class="rk">[${r.hr != null ? r.hr : '–'}]</span>` : '';
-  const rkA = ST.rank ? `<span class="rk">[${r.ar != null ? r.ar : '–'}]</span>` : '';
+  const rkH = (ST.rank && r.hr != null) ? `<span class="rk">[${r.hr}]</span>` : '';
+  const rkA = (ST.rank && r.ar != null) ? `<span class="rk">[${r.ar}]</span>` : '';
   const favOn = ST.watch.has(r.id) ? 'on' : '';
   const badge = isObs(r, b) ? 'obs' : badgeOf(b);
   const cov = probOf(ST.ch, b);
@@ -635,12 +661,12 @@ function cardHTML(r) {
     ${metaline}
     ${probBlocks(r)}
     <div class="card-foot">
-      <span class="dir-chip ${badge === 'wait' ? 'wait' : (neg ? 'neg' : '')}">${esc(dchip)}</span>
-      ${cov != null ? `<span class="cover">该向 <b>${pct(cov)}</b></span>` : ''}
+      <span class="dir-chip ${badge === 'wait' ? 'wait' : (neg ? 'away' : '')}">${esc(dchip)}</span>
+      ${cov != null ? `<span class="cover" title="模型对该方向给出的概率，不是市场隐含概率">模型概率 <b>${pct(cov)}</b></span>` : ''}
       <!-- 2026-12-07 体检: 下线「市价 xx」chip。alt 的历史 alpha 是 form_gd 前视造的假象 —
            污染口径 ROI +9.3%±2.1, 按比赛日重算干净口径 −3.3%±2.1 (star5 −1.9% / star3 −5.1%),
            即市场抽水水平, 无 alpha。不再给用户看第二意见方向。 -->
-      <button class="ai-btn" data-ai="${esc(r.id)}">AI 推演 →</button>
+      <button class="ai-btn ai-link" data-ai="${esc(r.id)}">AI 推演 →</button>
     </div>
   </article>`;
 }
@@ -1430,8 +1456,10 @@ function fitNames() {
     const base = parseFloat(getComputedStyle(b).fontSize) || 12;
     let fs = base;
     let guard = 0;
-    while (b.scrollWidth > b.clientWidth + 1 && fs > 8.5 && guard++ < 20) {
-      fs = Math.max(8.5, fs - 0.4);
+    /* 2026-12-29 round-3 F7：缩字号下限从 8.5px 提到 11px（1440 宽下实测最小 6.4→9.9px，仍 <12）
+       超长队名不再无限缩，落到 ellipsis 兜底（.side b 已有 overflow:hidden;text-overflow:ellipsis） */
+    while (b.scrollWidth > b.clientWidth + 1 && fs > 11 && guard++ < 20) {
+      fs = Math.max(11, fs - 0.4);
       b.style.fontSize = fs.toFixed(1) + 'px';
     }
   }
