@@ -166,3 +166,10 @@ offline:
   auto_apply_channel: true # 说明：auto_apply=true 时停频道走 compute.settings.channel_enabled（读 offline.json breach），执行体本身不写生产配置
   thr_dispersion_max: 0.12 # ④ 前向阈值离散度（cuts 跨窗口极大-极差）上限
   thr_min_runs: 3          # ④ 至少跨 3 个窗口才判定
+# 复盘口径补一条（2026-12-29，外部「6 万场回测报告」§8 验证后落地）：
+#   实盘盯 CLV（收盘线价值，evaluate/clv_close / clv_snapshot 持续跟踪）而非只看中标率；
+#   任何公开有效的信号都会被赔率吸收，历史超额会衰减——命中率高 ≠ 有 edge，复盘时以
+#   CLV 为主指标、命中率为辅，避免「模型看着准但长期亏钱」的错觉。
+# 联赛分层（同报告 §6）：外部 19 联赛 Spearman ρ=0.733 跨期稳定；但自有数据 11k 场
+#   复算 hk 46 联赛 ρ=0.0005（evaluate/backtest/league_strat.py）——我们样本太薄，
+#   联赛维度做不出稳定排名，暂不做按联赛分层阈值。
