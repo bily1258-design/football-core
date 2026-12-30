@@ -15,3 +15,6 @@ evaluate/shadow/lambda_compare.json
 evaluate/backtest/reports/*.json
 __pycache__/
 *.pyc
+
+# 旧仓归档（football-dashboard 全迁，2.1G，不入 git）
+archive/

@@ -14,7 +14,7 @@
      仍有 0.37~0.48 —— 单家开盘价无预测力，跨公司那部分是开盘价时序落差。
 
 用法：
-  python3 evaluate/backtest/dedup_check.py            # 默认 ~/football-dashboard
+  python3 evaluate/backtest/dedup_check.py            # 默认 ~/football-core/archive/legacy-dashboard
   python3 evaluate/backtest/dedup_check.py --root /path/to/repo
 """
 import argparse
@@ -30,7 +30,7 @@ try:
 except Exception:  # pragma: no cover
     lgb = None
 
-DASH = os.path.expanduser('~/football-dashboard')
+DASH = os.path.expanduser('~/football-core/archive/legacy-dashboard')
 HK_OPEN = ('odds_hkjc_open_win', 'odds_hkjc_open_draw', 'odds_hkjc_open_loss')
 HK_CLOSE = ('odds_hkjc_win', 'odds_hkjc_draw', 'odds_hkjc_loss')
 PN_OPEN = ('odds_pinnacle_open_win', 'odds_pinnacle_open_draw', 'odds_pinnacle_open_loss')

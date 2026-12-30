@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path("/data/data/com.termux/files/home/football-dashboard")
+ROOT = Path("/data/data/com.termux/files/home/football-core/archive/legacy-dashboard")
 RES = ROOT / "docs" / "data" / "results.json"
 
 OUTCOMES = ("home", "draw", "away")

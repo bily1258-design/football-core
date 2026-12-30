@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-LEGACY = Path("/data/data/com.termux/files/home/football-dashboard")
+LEGACY = Path("/data/data/com.termux/files/home/football-core/archive/legacy-dashboard")
 DATA = LEGACY / "docs" / "data"
 
 FILES = {
