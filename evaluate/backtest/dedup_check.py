@@ -150,6 +150,37 @@ def main():
         print('  %s 去水概率比 中位 %.3f  >1.25: %5.2f%%  >1.50: %5.2f%%'
               % (nm, np.median(a), 100 * (a > 1.25).mean(), 100 * (a > 1.5).mean()))
 
+    # ── 阈值标定：δ(A,B) = max(1.25, p99.5 of p_B/p_A) ──────────────
+    # 1.25 不能写死：公司对的抽水差、盘口类型（1X2 vs 直盘）都会改变分布宽度。
+    # 1X2 三向去水尾部更厚，须单独标定；不同方向（主/平/客）也要分开标。
+    print('\n' + '=' * 64)
+    print('【阈值标定】delta(A,B) = max(1.25, p99.5 of p_B/p_A)   A=HKJC  B=平博')
+    per_dir = {}
+    for i, nm in [(0, '主胜'), (1, '平局'), (2, '客胜')]:
+        a = np.array(byo[i])
+        p = float(np.percentile(a, 99.5))
+        per_dir[i] = max(1.25, p)
+        print('  %s   n=%d  p99=%.3f  p99.5=%.3f  ->  delta=%s'
+              % (nm, len(a), np.percentile(a, 99), p,
+                 ('%.3f' % per_dir[i]) + ('  (p99.5 生效)' if p > 1.25 else '  (地板 1.25 生效)')))
+    # 前后半段稳定性（按比赛时间排序）
+    order = sorted([(k[1], v[0], v[1]) for k, v in pair.items()], key=lambda x: str(x[0]))
+    n2 = len(order) // 2
+    for i, nm in [(0, '主胜'), (1, '平局'), (2, '客胜')]:
+        lo = [devig(kv[2])[i] / max(devig(kv[1])[i], 1e-9) for kv in order[:n2]]
+        hi = [devig(kv[2])[i] / max(devig(kv[1])[i], 1e-9) for kv in order[n2:]]
+        print('  %s 前后半段 p99.5: %.3f / %.3f  (稳定性)' % (nm, np.percentile(lo, 99.5), np.percentile(hi, 99.5)))
+    drop = tot = 0
+    for kv in order:
+        h = devig(kv[1]); d = devig(kv[2])
+        for i in range(3):
+            tot += 1
+            if d[i] / max(h[i], 1e-9) > per_dir[i]:
+                drop += 1
+    print('  标定后剔除率 %.2f%%   (固定 1.25 时为 %.2f%%)'
+          % (100 * drop / tot, 100 * (raw > 1.25).mean()))
+    print('  [直盘] 自有数据无 AH 报价字段 -> 直盘阈值无法标定，暂不可用')
+
     # ── 去重后漂移可预测性 ─────────────────────────────────────────
     if lgb is None:
         print('\n[skip] 未安装 lightgbm，跳过 R2 复现')
@@ -184,7 +215,7 @@ def main():
         print('  %s  同公司HKJC %+.4f   同公司平博 %+.4f   跨公司->平博 %+.4f'
               % (nm, oos(XH, yh), oos(XP, yp), oos(XB, yp)))
     print('\n判据：同公司开盘价 R2 <= 0 -> 单家开盘价对漂移无预测力；')
-    print('      跨公司 0.36~0.48 来自两家开盘价时序落差，不构成可执行 edge。')
+    print('      跨公司 0.26~0.37 来自两家开盘价时序落差，不构成可执行 edge。')
     return 0
 
 
